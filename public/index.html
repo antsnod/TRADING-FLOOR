@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Floor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #08090a;
+  --bg-2: #0c0d0f;
+  --bg-3: #111316;
+  --panel: #0e1013;
+  --panel-2: #14171b;
+  --panel-3: #1a1e23;
+  --line: #1c2025;
+  --line-2: #262a31;
+  --line-3: #353b44;
+  --text: #e8eaed;
+  --text-2: #9aa0a8;
+  --text-3: #5c6370;
+  --text-4: #3d4147;
+
+  --amber: #ffaa00;
+  --amber-soft: #ffaa0030;
+  --amber-glow: #ffaa0015;
+  --green: #00d97e;
+  --green-soft: #00d97e25;
+  --green-glow: #00d97e15;
+  --red: #ff4757;
+  --red-soft: #ff475725;
+  --red-glow: #ff475715;
+  --cyan: #4dd0e1;
+  --cyan-soft: #4dd0e125;
+  --purple: #b19cff;
+  --purple-soft: #b19cff25;
+
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-sm: 4px;
+}
+
+html, body {
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(255,170,0,0.06), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 100%, rgba(0,217,126,0.04), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+.mono { font-family: 'JetBrains Mono', monospace; font-feature-settings: 'tnum', 'cv11'; }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* SHARED TOP UI */
+.ticker-tape { background: var(--panel); border-bottom: 1px solid var(--line); overflow: hidden; height: 32px; display: flex; align-items: center; position: relative; z-index: 10; }
+.ticker-tape::before { content: 'MARKETS'; position: absolute; left: 0; top: 0; bottom: 0; background: var(--bg); color: var(--amber); padding: 0 14px; display: flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 10px; letter-spacing: 0.15em; z-index: 2; border-right: 1px solid var(--line); }
+.ticker-tape::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 80px; background: linear-gradient(to right, transparent, var(--panel)); z-index: 2; pointer-events: none; }
+.ticker-track { display: inline-flex; white-space: nowrap; animation: ticker 80s linear infinite; padding-left: 100px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-2); font-weight: 500; }
+.ticker-track .item { padding: 0 22px; display: inline-flex; gap: 8px; align-items: center; }
+.ticker-track .sym { color: var(--text); font-weight: 600; }
+.ticker-track .up { color: var(--green); }
+.ticker-track .dn { color: var(--red); }
+@keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+.topbar { border-bottom: 1px solid var(--line); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; background: rgba(8,9,10,0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 20; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 26px; height: 26px; background: var(--amber); border-radius: 6px; position: relative; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 24px rgba(255,170,0,0.3); }
+.brand-mark svg { width: 14px; height: 14px; }
+.brand-text { font-family: 'Geist', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; color: var(--text); }
+.brand-divider { width: 1px; height: 16px; background: var(--line-2); }
+.brand-slash { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-3); letter-spacing: 0.05em; }
+
+.topbar-right { display: flex; align-items: center; gap: 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-3); }
+.system-stat { display: flex; align-items: center; gap: 6px; letter-spacing: 0.04em; }
+.system-stat .lbl { color: var(--text-4); }
+.system-stat .val { color: var(--text); font-weight: 500; }
+.live-indicator { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; background: var(--green-glow); border: 1px solid var(--green-soft); border-radius: 100px; color: var(--green); font-size: 10px; letter-spacing: 0.1em; font-weight: 600; text-transform: uppercase; }
+.live-indicator::before { content: ''; width: 6px; height: 6px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.85); } }
+
+.container { max-width: 980px; margin: 0 auto; padding: 3rem 1.5rem 4rem; position: relative; }
+
+/* === NDA PAGE === */
+.nda-page { display: block; }
+.nda-hero { margin-bottom: 2.5rem; }
+.nda-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--amber); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.nda-eyebrow::before { content: ''; width: 24px; height: 1px; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.nda-title { font-family: 'Geist', sans-serif; font-size: 56px; line-height: 1.05; letter-spacing: -0.04em; margin-bottom: 1.25rem; font-weight: 600; color: var(--text); background: linear-gradient(180deg, #ffffff 0%, #c8ccd2 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.nda-title em { font-style: normal; background: linear-gradient(180deg, #ffaa00 0%, #ff7700 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.nda-sub { font-size: 17px; color: var(--text-2); line-height: 1.65; max-width: 640px; }
+
+.nda-preview-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 2.5rem; }
+.nda-preview-card { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-lg); padding: 18px 20px; }
+.nda-preview-icon { width: 28px; height: 28px; background: var(--amber-glow); border: 1px solid var(--amber-soft); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--amber); margin-bottom: 10px; }
+.nda-preview-icon svg { width: 14px; height: 14px; }
+.nda-preview-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; letter-spacing: -0.01em; }
+.nda-preview-desc { font-size: 12px; color: var(--text-3); line-height: 1.55; }
+
+.nda-card { background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%); border: 1px solid var(--line-2); border-radius: var(--radius-lg); padding: 2rem 2.25rem; margin-bottom: 1.5rem; position: relative; overflow: hidden; }
+.nda-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--amber-soft), transparent); }
+.nda-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.nda-card-icon { width: 36px; height: 36px; background: var(--amber-glow); border: 1px solid var(--amber-soft); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--amber); }
+.nda-card-icon svg { width: 16px; height: 16px; }
+.nda-card-title { font-family: 'Geist', sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+.nda-card-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-3); letter-spacing: 0.05em; margin-top: 2px; }
+
+.nda-body { background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 24px; max-height: 360px; overflow-y: auto; font-size: 13px; line-height: 1.7; color: var(--text-2); }
+.nda-body h4 { font-family: 'Geist', sans-serif; color: var(--text); font-size: 14px; font-weight: 600; margin: 1.25rem 0 0.5rem; letter-spacing: -0.01em; }
+.nda-body h4:first-child { margin-top: 0; }
+.nda-body p { margin-bottom: 0.85rem; }
+.nda-body strong { color: var(--text); font-weight: 600; }
+.nda-body::-webkit-scrollbar { width: 8px; }
+.nda-body::-webkit-scrollbar-track { background: transparent; }
+.nda-body::-webkit-scrollbar-thumb { background: var(--line-3); border-radius: 4px; }
+
+.nda-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.nda-field { display: flex; flex-direction: column; }
+.nda-field label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); margin-bottom: 6px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
+.nda-field input { padding: 11px 14px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text); font-family: inherit; font-size: 14px; border-radius: var(--radius); outline: none; transition: all 0.15s; }
+.nda-field input:focus { border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber-glow); }
+.nda-field input::placeholder { color: var(--text-4); }
+
+.nda-signature-block { background: var(--bg-2); border: 1px dashed var(--line-3); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 18px; }
+.nda-sig-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); margin-bottom: 10px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
+.nda-sig-input { width: 100%; padding: 14px 16px; border: 1px solid var(--line-2); background: var(--bg); color: var(--amber); font-family: 'Caveat', 'Brush Script MT', cursive; font-size: 24px; border-radius: var(--radius); outline: none; transition: all 0.15s; font-style: italic; }
+.nda-sig-input:focus { border-color: var(--amber); }
+.nda-sig-input::placeholder { color: var(--text-4); font-style: italic; }
+.nda-sig-meta { display: flex; justify-content: space-between; margin-top: 10px; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.05em; }
+
+.nda-checkbox-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 20px; padding: 14px 16px; background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius); cursor: pointer; user-select: none; transition: all 0.15s; }
+.nda-checkbox-row:hover { border-color: var(--line-3); }
+.nda-checkbox-row.checked { border-color: var(--amber); background: var(--amber-glow); }
+.nda-checkbox { width: 18px; height: 18px; border: 1.5px solid var(--line-3); border-radius: var(--radius-sm); flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+.nda-checkbox-row.checked .nda-checkbox { background: var(--amber); border-color: var(--amber); }
+.nda-checkbox svg { width: 12px; height: 12px; color: var(--bg); display: none; }
+.nda-checkbox-row.checked .nda-checkbox svg { display: block; }
+.nda-checkbox-text { font-size: 13px; color: var(--text); line-height: 1.55; font-weight: 500; }
+
+.nda-submit { background: var(--amber); color: #0a0a0a; border: none; border-radius: var(--radius); padding: 14px 24px; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; transition: all 0.15s; letter-spacing: -0.01em; box-shadow: 0 4px 24px rgba(255,170,0,0.25); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.nda-submit:hover:not(:disabled) { background: #ffbb33; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(255,170,0,0.35); }
+.nda-submit:disabled { background: var(--panel-2); color: var(--text-4); cursor: default; box-shadow: none; }
+.nda-submit svg { width: 16px; height: 16px; }
+
+.nda-note { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); margin-top: 16px; letter-spacing: 0.05em; }
+
+/* === DEMO PAGE (hidden until NDA signed) === */
+.demo-page { display: none; }
+.demo-page.active { display: block; }
+
+/* HERO */
+.hero { margin-bottom: 3rem; }
+.hero-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--amber); letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.hero-eyebrow::before { content: ''; width: 24px; height: 1px; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.hero-title { font-family: 'Geist', sans-serif; font-size: 64px; line-height: 1; letter-spacing: -0.04em; margin-bottom: 1.25rem; font-weight: 600; color: var(--text); background: linear-gradient(180deg, #ffffff 0%, #c8ccd2 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.hero-title em { font-style: normal; background: linear-gradient(180deg, #ffaa00 0%, #ff7700 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.hero-sub { font-size: 16px; color: var(--text-2); line-height: 1.65; max-width: 580px; font-weight: 400; }
+
+/* KEY BOX */
+.key-box { background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%); border: 1px solid var(--line-2); border-radius: var(--radius-lg); padding: 18px 22px; margin-bottom: 2rem; position: relative; overflow: hidden; }
+.key-box::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--amber-soft), transparent); }
+.key-box.hidden { display: none; }
+.key-box-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.key-icon { width: 32px; height: 32px; background: var(--amber-glow); border: 1px solid var(--amber-soft); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--amber); }
+.key-icon svg { width: 14px; height: 14px; }
+.key-box-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+.key-box-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-3); margin-top: 1px; letter-spacing: 0.02em; }
+.key-input { width: 100%; padding: 11px 14px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px; border-radius: var(--radius); outline: none; transition: all 0.15s; }
+.key-input::placeholder { color: var(--text-4); }
+.key-input:focus { border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber-glow); }
+.key-hint { font-size: 11px; color: var(--text-3); margin-top: 8px; line-height: 1.5; }
+.key-hint a { color: var(--amber); text-decoration: none; border-bottom: 1px solid var(--amber-soft); }
+
+/* PROGRESS */
+.progress-wrap { margin-bottom: 2rem; }
+.progress-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.progress-text { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-3); letter-spacing: 0.06em; }
+.progress-text .num { color: var(--amber); }
+.progress-pct { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text); font-weight: 500; letter-spacing: 0.04em; }
+.progress-track { height: 2px; background: var(--line-2); border-radius: 2px; position: relative; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--amber), #ffd35a); border-radius: 2px; transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 0 0 12px var(--amber); }
+
+/* QUESTIONS */
+.step { display: none; animation: fadeIn 0.35s ease; }
+.step.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.q-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 14px; }
+.q-eyebrow::before { content: '/ '; color: var(--amber); font-weight: 700; }
+.q-text { font-family: 'Geist', sans-serif; font-size: 32px; font-weight: 500; line-height: 1.15; margin-bottom: 2rem; color: var(--text); letter-spacing: -0.025em; }
+
+.opt-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 2rem; }
+.opt-btn { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 14px 16px; text-align: left; cursor: pointer; transition: all 0.15s ease; font-family: inherit; color: var(--text); display: flex; align-items: center; gap: 14px; width: 100%; position: relative; }
+.opt-btn:hover { background: var(--panel-2); border-color: var(--line-3); transform: translateY(-1px); }
+.opt-btn.selected { background: var(--panel-2); border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber-soft), inset 0 0 24px var(--amber-glow); }
+.opt-check { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line-3); flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; background: var(--bg-2); }
+.opt-btn:hover .opt-check { border-color: var(--text-3); }
+.opt-btn.selected .opt-check { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 12px var(--amber-soft); }
+.opt-check-inner { width: 6px; height: 6px; background: var(--bg); border-radius: 50%; display: none; }
+.opt-btn.selected .opt-check-inner { display: block; }
+.opt-text { flex: 1; }
+.opt-main { font-size: 15px; font-weight: 500; line-height: 1.3; letter-spacing: -0.01em; }
+.opt-sub { font-size: 13px; color: var(--text-3); margin-top: 3px; line-height: 1.4; font-weight: 400; }
+
+.input-field { width: 100%; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel); color: var(--text); font-family: inherit; font-size: 14px; margin-bottom: 2rem; resize: vertical; min-height: 100px; outline: none; line-height: 1.55; transition: all 0.15s; }
+.input-field::placeholder { color: var(--text-4); }
+.input-field:focus { border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber-glow); }
+
+/* NAV */
+.nav-row { display: flex; align-items: center; justify-content: space-between; }
+.btn-back { background: transparent; border: 1px solid var(--line-2); font-family: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; padding: 10px 16px; border-radius: var(--radius); transition: all 0.15s; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.btn-back:hover { border-color: var(--line-3); color: var(--text); background: var(--panel); }
+.btn-next { background: var(--amber); color: #0a0a0a; border: none; border-radius: var(--radius); padding: 11px 22px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 8px; letter-spacing: -0.01em; box-shadow: 0 4px 24px rgba(255,170,0,0.25); }
+.btn-next:hover:not(:disabled) { background: #ffbb33; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(255,170,0,0.35); }
+.btn-next:disabled { background: var(--panel-2); color: var(--text-4); cursor: default; box-shadow: none; }
+.btn-next svg { width: 14px; height: 14px; }
+
+.divider { display: flex; align-items: center; gap: 14px; margin: 3rem 0 1.5rem; }
+.divider-line { flex: 1; height: 1px; background: var(--line-2); }
+.divider-text { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.18em; text-transform: uppercase; font-weight: 500; }
+
+.results { display: none; animation: fadeIn 0.4s ease; }
+
+.profile-block { background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%); border: 1px solid var(--line-2); border-radius: var(--radius-lg); padding: 2rem 2.25rem; margin-bottom: 1rem; position: relative; overflow: hidden; }
+.profile-block::before { content: ''; position: absolute; top: 0; right: 0; width: 200px; height: 200px; background: radial-gradient(circle, var(--amber-glow), transparent 70%); pointer-events: none; }
+.profile-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--amber); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 14px; font-weight: 500; }
+.profile-name { font-family: 'Geist', sans-serif; font-size: 44px; line-height: 1.05; margin-bottom: 14px; color: var(--text); letter-spacing: -0.035em; font-weight: 600; }
+.profile-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 16px; border: 1px solid; border-radius: 100px; }
+.tag-conservative { color: var(--green); border-color: var(--green-soft); background: var(--green-glow); }
+.tag-moderate { color: var(--cyan); border-color: var(--cyan-soft); background: var(--cyan-soft); }
+.tag-aggressive { color: var(--red); border-color: var(--red-soft); background: var(--red-glow); }
+.profile-tag::before { content: ''; width: 5px; height: 5px; background: currentColor; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
+.profile-desc { font-size: 15px; color: var(--text-2); line-height: 1.65; max-width: 640px; }
+
+.risk-card { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-lg); margin-bottom: 1.5rem; overflow: hidden; }
+.risk-head { background: var(--panel-2); border-bottom: 1px solid var(--line-2); padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; }
+.risk-title { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); font-weight: 600; }
+.risk-label-pill { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 3px 10px; border: 1px solid; border-radius: 100px; letter-spacing: 0.1em; font-weight: 600; }
+.risk-body { padding: 1.5rem 1.75rem; }
+.risk-score-row { display: flex; align-items: baseline; gap: 14px; margin-bottom: 16px; }
+.risk-score { font-family: 'JetBrains Mono', monospace; font-size: 64px; line-height: 1; color: var(--text); letter-spacing: -0.04em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.risk-score-max { font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--text-3); font-weight: 400; }
+.risk-bar-bg { height: 6px; background: var(--bg-2); border-radius: 3px; margin-bottom: 14px; overflow: hidden; position: relative; }
+.risk-bar-fill { height: 100%; background: currentColor; transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1); width: 0%; border-radius: 3px; box-shadow: 0 0 12px currentColor; }
+.risk-note { font-size: 14px; color: var(--text-2); line-height: 1.6; }
+
+.section-title { display: flex; align-items: baseline; justify-content: space-between; margin: 2rem 0 1rem; }
+.section-h { font-family: 'Geist', sans-serif; font-size: 22px; color: var(--text); letter-spacing: -0.02em; font-weight: 600; }
+.section-count { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-3); letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; }
+
+/* === PERFORMANCE CARD === */
+.perf-card { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1.5rem; position: relative; }
+.perf-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--green-soft), transparent); }
+.perf-head { background: var(--panel-2); border-bottom: 1px solid var(--line-2); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.perf-title-block { display: flex; align-items: center; gap: 10px; }
+.perf-icon { width: 28px; height: 28px; background: var(--green-glow); border: 1px solid var(--green-soft); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--green); }
+.perf-icon svg { width: 14px; height: 14px; }
+.perf-title { font-family: 'Geist', sans-serif; font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -0.01em; }
+.perf-sub { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; margin-top: 2px; }
+.perf-range-tabs { display: flex; gap: 4px; background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 3px; }
+.range-tab { background: transparent; border: none; color: var(--text-3); font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 6px 12px; border-radius: 5px; cursor: pointer; transition: all 0.15s; font-weight: 600; letter-spacing: 0.05em; }
+.range-tab:hover { color: var(--text); }
+.range-tab.active { background: var(--amber); color: var(--bg); }
+
+.perf-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line-2); border-bottom: 1px solid var(--line-2); }
+.perf-stat { background: var(--panel); padding: 14px 18px; }
+.perf-stat-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; margin-bottom: 6px; }
+.perf-stat-val { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 600; color: var(--text); letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.perf-stat-val.up { color: var(--green); }
+.perf-stat-val.dn { color: var(--red); }
+.perf-stat-meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); margin-top: 4px; letter-spacing: 0.05em; }
+.perf-stat-meta.up { color: var(--green); }
+.perf-stat-meta.dn { color: var(--red); }
+
+.perf-chart-wrap { padding: 20px; height: 300px; position: relative; background: var(--bg-2); }
+.perf-chart-legend { display: flex; gap: 18px; padding: 0 20px 14px; flex-wrap: wrap; background: var(--bg-2); border-bottom: 1px solid var(--line-2); }
+.legend-item { display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-2); letter-spacing: 0.03em; }
+.legend-dash { width: 14px; height: 2px; border-radius: 1px; }
+.legend-dash.dashed { background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 6px); height: 2px; }
+.legend-band { width: 14px; height: 10px; border-radius: 2px; opacity: 0.35; }
+
+.perf-loading { padding: 3rem 2rem; text-align: center; color: var(--text-3); font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.05em; }
+.perf-loading::before { content: ''; display: inline-block; width: 14px; height: 14px; border: 1.5px solid var(--line-3); border-top-color: var(--amber); border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 10px; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* PICKS */
+.picks-grid { display: flex; flex-direction: column; gap: 12px; margin-bottom: 1.5rem; }
+.pick-card { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-lg); position: relative; transition: all 0.15s; overflow: hidden; }
+.pick-card:hover { border-color: var(--line-3); transform: translateY(-1px); }
+.pick-head { background: var(--panel-2); border-bottom: 1px solid var(--line-2); padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pick-id-block { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pick-ticker { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
+.pick-name { font-size: 12px; color: var(--text-3); font-weight: 400; }
+.pick-cat { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 3px 10px; border-radius: 100px; border: 1px solid; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+.cat-growth { color: var(--green); border-color: var(--green-soft); background: var(--green-glow); }
+.cat-value { color: var(--cyan); border-color: var(--cyan-soft); background: var(--cyan-soft); }
+.cat-speculative { color: var(--red); border-color: var(--red-soft); background: var(--red-glow); }
+.cat-income { color: var(--purple); border-color: var(--purple-soft); background: var(--purple-soft); }
+
+.wild-badge { font-family: 'JetBrains Mono', monospace; font-size: 9px; padding: 3px 8px; border-radius: 100px; border: 1px solid var(--amber); color: var(--amber); background: var(--amber-glow); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 0 8px var(--amber-soft); cursor: help; }
+.wild-reason { padding: 12px 18px; background: var(--amber-glow); border-bottom: 1px solid var(--line-2); border-left: 2px solid var(--amber); font-size: 12px; color: var(--text); line-height: 1.6; }
+.wild-reason-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--amber); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; margin-right: 8px; }
+
+.quote-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--line-2); background: var(--bg-2); }
+.quote-left { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.quote-price-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.quote-price { font-family: 'JetBrains Mono', monospace; font-size: 28px; line-height: 1; letter-spacing: -0.02em; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }
+.quote-change { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 100px; border: 1px solid; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
+.quote-change.up { color: var(--green); border-color: var(--green-soft); background: var(--green-glow); }
+.quote-change.down { color: var(--red); border-color: var(--red-soft); background: var(--red-glow); }
+.quote-change.flat { color: var(--text-3); border-color: var(--line-2); }
+.quote-meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.08em; text-transform: uppercase; display: flex; gap: 12px; align-items: center; }
+.quote-meta .live-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-weight: 600; }
+.quote-meta .live-tag::before { content: ''; width: 5px; height: 5px; background: var(--green); border-radius: 50%; box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+.quote-loading { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-3); letter-spacing: 0.05em; display: flex; align-items: center; gap: 8px; }
+.quote-loading::before { content: ''; width: 12px; height: 12px; border: 1.5px solid var(--text-4); border-top-color: var(--amber); border-radius: 50%; animation: spin 0.8s linear infinite; }
+.sparkline-wrap { width: 140px; height: 50px; flex-shrink: 0; position: relative; background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 8px; }
+.sparkline-svg { width: 100%; height: 100%; overflow: visible; }
+.sparkline-label { position: absolute; bottom: -16px; right: 2px; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-4); letter-spacing: 0.1em; }
+
+.predict-block { background: var(--panel-2); border-bottom: 1px solid var(--line-2); padding: 14px 18px; }
+.predict-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.predict-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--amber); letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600; }
+.predict-outlook { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 3px 10px; border-radius: 100px; border: 1px solid; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-left: auto; }
+.outlook-bullish { color: var(--green); border-color: var(--green-soft); background: var(--green-glow); }
+.outlook-neutral { color: var(--cyan); border-color: var(--cyan-soft); background: var(--cyan-soft); }
+.outlook-bearish { color: var(--red); border-color: var(--red-soft); background: var(--red-glow); }
+.predict-text { font-size: 13px; color: var(--text); line-height: 1.65; }
+.predict-levels { display: flex; gap: 24px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-2); flex-wrap: wrap; }
+.level-item { display: flex; flex-direction: column; gap: 3px; }
+.level-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; }
+.level-val { font-family: 'JetBrains Mono', monospace; font-size: 16px; line-height: 1; letter-spacing: -0.01em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.level-val.support { color: var(--green); }
+.level-val.resistance { color: var(--red); }
+.level-val.neutral { color: var(--text); }
+
+.pick-reason { padding: 14px 18px; font-size: 13px; color: var(--text-2); line-height: 1.65; border-bottom: 1px solid var(--line-2); }
+.pick-meta { display: flex; gap: 28px; padding: 12px 18px; background: var(--panel-2); flex-wrap: wrap; }
+.meta-item { display: flex; flex-direction: column; gap: 3px; }
+.meta-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; }
+.meta-val { font-size: 13px; font-weight: 500; color: var(--text); }
+
+/* CALCULATOR */
+.calc-card { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius-lg); position: relative; overflow: hidden; }
+.calc-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--amber-soft), transparent); }
+.calc-body { padding: 1.75rem 2rem; }
+.calc-h { font-family: 'Geist', sans-serif; font-size: 24px; color: var(--text); margin-bottom: 8px; letter-spacing: -0.02em; font-weight: 600; }
+.calc-sub { font-size: 13px; color: var(--text-2); line-height: 1.6; margin-bottom: 1.5rem; }
+.calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.calc-field { display: flex; flex-direction: column; }
+.calc-field label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); margin-bottom: 6px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; display: flex; align-items: center; justify-content: space-between; min-height: 20px; }
+.fetch-btn { font-family: 'JetBrains Mono', monospace; font-size: 9px; padding: 3px 9px; background: transparent; color: var(--amber); border: 1px solid var(--amber-soft); border-radius: 100px; cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; transition: all 0.15s; }
+.fetch-btn:hover:not(:disabled) { background: var(--amber); color: var(--bg); border-color: var(--amber); }
+.fetch-btn:disabled { opacity: 0.3; cursor: default; }
+.calc-field input, .calc-field select { padding: 11px 13px; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 14px; border-radius: var(--radius); outline: none; transition: all 0.15s; font-variant-numeric: tabular-nums; font-weight: 500; }
+.calc-field input:focus, .calc-field select:focus { border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber-glow); }
+.calc-field input::placeholder { color: var(--text-4); }
+
+.live-quote-display { background: var(--bg-2); border: 1px solid var(--green-soft); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; position: relative; overflow: hidden; }
+.live-quote-display::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 2px; background: var(--green); box-shadow: 0 0 8px var(--green); }
+.live-quote-display.show { display: flex; }
+.lqd-left { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.lqd-ticker { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.lqd-price { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600; color: var(--green); font-variant-numeric: tabular-nums; }
+.lqd-change { font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 2px 8px; border: 1px solid; border-radius: 100px; font-weight: 600; }
+.lqd-change.up { color: var(--green); border-color: var(--green-soft); background: var(--green-glow); }
+.lqd-change.down { color: var(--red); border-color: var(--red-soft); background: var(--red-glow); }
+.lqd-meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 500; }
+
+.calc-btn { background: var(--amber); color: #0a0a0a; border: none; border-radius: var(--radius); padding: 13px 22px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 6px; transition: all 0.15s; letter-spacing: -0.01em; box-shadow: 0 4px 24px rgba(255,170,0,0.25); }
+.calc-btn:hover:not(:disabled) { background: #ffbb33; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(255,170,0,0.35); }
+.calc-btn:disabled { background: var(--panel-2); color: var(--text-4); cursor: default; box-shadow: none; }
+
+.calc-result { margin-top: 1.25rem; padding: 1.25rem 1.5rem; display: none; border: 1px solid; border-radius: var(--radius); background: var(--bg-2); }
+.calc-result.show { display: block; }
+.calc-result.aligned { border-color: var(--green-soft); box-shadow: inset 0 0 60px var(--green-glow); }
+.calc-result.caution { border-color: var(--amber-soft); box-shadow: inset 0 0 60px var(--amber-glow); }
+.calc-result.misaligned { border-color: var(--red-soft); box-shadow: inset 0 0 60px var(--red-glow); }
+.calc-result-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line-2); }
+.calc-score-block { display: flex; align-items: baseline; gap: 8px; }
+.calc-score { font-family: 'JetBrains Mono', monospace; font-size: 42px; line-height: 1; letter-spacing: -0.03em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.calc-result.aligned .calc-score { color: var(--green); }
+.calc-result.caution .calc-score { color: var(--amber); }
+.calc-result.misaligned .calc-score { color: var(--red); }
+.calc-score-max { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-3); }
+.calc-verdict { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.15em; padding: 4px 12px; border: 1px solid; border-radius: 100px; text-transform: uppercase; }
+.calc-result.aligned .calc-verdict { color: var(--green); border-color: var(--green); background: var(--green-glow); }
+.calc-result.caution .calc-verdict { color: var(--amber); border-color: var(--amber); background: var(--amber-glow); }
+.calc-result.misaligned .calc-verdict { color: var(--red); border-color: var(--red); background: var(--red-glow); }
+.calc-text { font-size: 13px; line-height: 1.7; color: var(--text); }
+
+.loading { text-align: center; padding: 5rem 1rem; display: none; }
+.loading-orb { width: 32px; height: 32px; margin: 0 auto 1.5rem; position: relative; }
+.loading-orb::before { content: ''; position: absolute; inset: 0; border: 2px solid var(--line-2); border-top-color: var(--amber); border-radius: 50%; animation: spin 0.7s linear infinite; box-shadow: 0 0 12px var(--amber-soft); }
+.loading-text { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--amber); letter-spacing: 0.15em; text-transform: uppercase; font-weight: 500; }
+.loading-text::after { content: '...'; animation: dots 1.5s steps(4) infinite; display: inline-block; width: 12px; text-align: left; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+
+.error-msg { background: var(--red-glow); border: 1px solid var(--red-soft); color: var(--red); padding: 14px 18px; border-radius: var(--radius); font-size: 13px; margin-bottom: 1.5rem; line-height: 1.55; }
+.error-msg strong { font-weight: 600; }
+
+.feedback-block { background: linear-gradient(180deg, var(--panel-2) 0%, var(--panel) 100%); border: 1px solid var(--line-2); border-radius: var(--radius-lg); padding: 2rem 2.25rem; margin-bottom: 1rem; position: relative; overflow: hidden; }
+.feedback-block::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--green-soft), transparent); }
+.fb-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--green); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 10px; font-weight: 500; }
+.fb-h { font-family: 'Geist', sans-serif; font-size: 28px; color: var(--text); margin-bottom: 8px; letter-spacing: -0.025em; font-weight: 600; }
+.fb-sub { font-size: 14px; color: var(--text-2); margin-bottom: 1.75rem; line-height: 1.6; }
+.fb-q { margin-bottom: 1.5rem; }
+.fb-q-label { font-size: 14px; color: var(--text); margin-bottom: 12px; display: block; line-height: 1.5; font-weight: 500; }
+.fb-q-label .num { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-3); margin-right: 8px; font-weight: 400; }
+.rating-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.rating-btn { flex: 1; background: var(--bg-2); border: 1px solid var(--line-2); color: var(--text); padding: 12px 0; font-size: 15px; font-weight: 600; border-radius: var(--radius); cursor: pointer; transition: all 0.15s; font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+.rating-btn:hover { border-color: var(--green-soft); background: var(--green-glow); color: var(--green); }
+.rating-btn.selected { background: var(--green); color: var(--bg); border-color: var(--green); box-shadow: 0 0 16px var(--green-soft); }
+.rating-scale { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-3); margin-top: 6px; letter-spacing: 0.05em; }
+.fb-text { width: 100%; background: var(--bg-2); border: 1px solid var(--line-2); color: var(--text); padding: 12px 14px; border-radius: var(--radius); font-family: inherit; font-size: 13px; resize: vertical; min-height: 80px; line-height: 1.5; outline: none; transition: all 0.15s; }
+.fb-text:focus { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-glow); }
+.fb-text::placeholder { color: var(--text-4); }
+.fb-submit { background: var(--green); color: var(--bg); border: none; border-radius: var(--radius); padding: 13px 24px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 8px; letter-spacing: -0.01em; transition: all 0.15s; box-shadow: 0 4px 24px rgba(0,217,126,0.25); }
+.fb-submit:hover { background: #1ae092; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(0,217,126,0.35); }
+
+.thank-you { background: var(--green-glow); border: 1px solid var(--green-soft); color: var(--green); padding: 14px 18px; border-radius: var(--radius); font-size: 13px; margin-bottom: 1rem; line-height: 1.55; display: none; }
+.thank-you.show { display: block; }
+.thank-you strong { font-weight: 600; }
+
+.summary-card { background: var(--panel); border: 1px solid var(--amber-soft); border-radius: var(--radius-lg); padding: 1.75rem 2rem; margin-bottom: 1rem; display: none; position: relative; overflow: hidden; }
+.summary-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--amber), transparent); }
+.summary-card.show { display: block; }
+.summary-h { font-family: 'Geist', sans-serif; font-size: 22px; color: var(--text); margin-bottom: 6px; letter-spacing: -0.02em; font-weight: 600; }
+.summary-sub { font-size: 13px; color: var(--text-2); margin-bottom: 1.25rem; line-height: 1.55; }
+.summary-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.summary-btn { background: var(--bg-2); border: 1px solid var(--line-2); color: var(--text); padding: 11px 16px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; flex: 1; min-width: 130px; transition: all 0.15s; border-radius: var(--radius); }
+.summary-btn:hover { border-color: var(--line-3); background: var(--panel); }
+.summary-btn.primary { background: var(--amber); color: var(--bg); border-color: var(--amber); box-shadow: 0 4px 16px rgba(255,170,0,0.2); }
+.summary-btn.primary:hover { background: #ffbb33; }
+
+.footer { text-align: center; padding: 2.5rem 0 1rem; color: var(--text-4); font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.footer .dot { width: 4px; height: 4px; background: var(--text-4); border-radius: 50%; }
+
+@media (max-width: 600px) {
+  .container { padding: 2rem 1rem 3rem; }
+  .nda-title, .hero-title { font-size: 40px; }
+  .q-text { font-size: 26px; }
+  .profile-name { font-size: 32px; }
+  .calc-grid, .nda-form-row { grid-template-columns: 1fr; }
+  .nda-preview-grid { grid-template-columns: 1fr; }
+  .risk-score { font-size: 48px; }
+  .topbar { padding: 14px 16px; flex-wrap: wrap; gap: 10px; }
+  .topbar-right { font-size: 10px; gap: 12px; }
+  .quote-row { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .sparkline-wrap { width: 100%; height: 56px; }
+  .pick-ticker { font-size: 16px; }
+  .quote-price { font-size: 24px; }
+  .profile-block, .calc-body, .feedback-block, .nda-card { padding-left: 1.25rem; padding-right: 1.25rem; }
+  .perf-stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .perf-chart-wrap { height: 240px; padding: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="ticker-tape">
+  <div class="ticker-track" id="ticker-track">
+    <span class="item"><span class="sym">SPY</span><span class="up">487.35 +0.42%</span></span>
+    <span class="item"><span class="sym">QQQ</span><span class="up">425.18 +0.71%</span></span>
+    <span class="item"><span class="sym">NVDA</span><span class="up">880.12 +1.43%</span></span>
+    <span class="item"><span class="sym">AAPL</span><span class="dn">174.32 −0.67%</span></span>
+    <span class="item"><span class="sym">MSFT</span><span class="up">412.65 +0.79%</span></span>
+    <span class="item"><span class="sym">TSLA</span><span class="dn">218.44 −1.96%</span></span>
+    <span class="item"><span class="sym">META</span><span class="up">502.18 +1.81%</span></span>
+    <span class="item"><span class="sym">AMZN</span><span class="up">178.92 +1.21%</span></span>
+    <span class="item"><span class="sym">GOOGL</span><span class="dn">152.04 −0.57%</span></span>
+    <span class="item"><span class="sym">AMD</span><span class="up">168.27 +2.51%</span></span>
+    <span class="item"><span class="sym">JPM</span><span class="up">203.45 +0.83%</span></span>
+    <span class="item"><span class="sym">BTC</span><span class="up">67,821 +1.87%</span></span>
+    <span class="item"><span class="sym">GLD</span><span class="dn">218.34 −0.19%</span></span>
+    <span class="item"><span class="sym">OIL</span><span class="up">78.21 +1.23%</span></span>
+    <span class="item"><span class="sym">VIX</span><span class="dn">13.42 −2.26%</span></span>
+    <span class="item"><span class="sym">SPY</span><span class="up">487.35 +0.42%</span></span>
+    <span class="item"><span class="sym">QQQ</span><span class="up">425.18 +0.71%</span></span>
+    <span class="item"><span class="sym">NVDA</span><span class="up">880.12 +1.43%</span></span>
+    <span class="item"><span class="sym">AAPL</span><span class="dn">174.32 −0.67%</span></span>
+    <span class="item"><span class="sym">MSFT</span><span class="up">412.65 +0.79%</span></span>
+    <span class="item"><span class="sym">TSLA</span><span class="dn">218.44 −1.96%</span></span>
+    <span class="item"><span class="sym">META</span><span class="up">502.18 +1.81%</span></span>
+    <span class="item"><span class="sym">AMZN</span><span class="up">178.92 +1.21%</span></span>
+    <span class="item"><span class="sym">GOOGL</span><span class="dn">152.04 −0.57%</span></span>
+    <span class="item"><span class="sym">AMD</span><span class="up">168.27 +2.51%</span></span>
+    <span class="item"><span class="sym">JPM</span><span class="up">203.45 +0.83%</span></span>
+    <span class="item"><span class="sym">BTC</span><span class="up">67,821 +1.87%</span></span>
+    <span class="item"><span class="sym">GLD</span><span class="dn">218.34 −0.19%</span></span>
+    <span class="item"><span class="sym">OIL</span><span class="up">78.21 +1.23%</span></span>
+    <span class="item"><span class="sym">VIX</span><span class="dn">13.42 −2.26%</span></span>
+  </div>
+</div>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 17 9 11 13 15 21 7"/>
+        <polyline points="14 7 21 7 21 14"/>
+      </svg>
+    </div>
+    <span class="brand-text">Trading Floor</span>
+    <span class="brand-divider"></span>
+    <span class="brand-slash mono">v1.0</span>
+  </div>
+  <div class="topbar-right">
+    <div class="system-stat"><span class="lbl">TERM</span><span class="val">TF-001</span></div>
+    <div class="system-stat"><span class="lbl">UTC</span><span class="val tabular" id="clock">--:--:--</span></div>
+    <span class="live-indicator">Live</span>
+  </div>
+</div>
+
+<!-- ==================== NDA PAGE ==================== -->
+<div class="container nda-page" id="nda-page">
+
+  <div class="nda-hero">
+    <div class="nda-eyebrow">Beta Access</div>
+    <h1 class="nda-title">Sign the NDA.<br>Access the <em>terminal.</em></h1>
+    <p class="nda-sub">Trading Floor is in private beta. To access the demo and help shape the product, please review and sign the confidentiality agreement below. Takes 60 seconds.</p>
+  </div>
+
+  <div class="nda-preview-grid">
+    <div class="nda-preview-card">
+      <div class="nda-preview-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>
+      </div>
+      <div class="nda-preview-title">Personalized picks</div>
+      <div class="nda-preview-desc">AI-tailored stocks matched to your risk tolerance, capital, and goals.</div>
+    </div>
+    <div class="nda-preview-card">
+      <div class="nda-preview-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+      <div class="nda-preview-title">Live market data</div>
+      <div class="nda-preview-desc">Real-time quotes, sparklines, and predictive outlook on every position.</div>
+    </div>
+    <div class="nda-preview-card">
+      <div class="nda-preview-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      </div>
+      <div class="nda-preview-title">Portfolio performance</div>
+      <div class="nda-preview-desc">Historical backtest + forward projection on your personalized picks.</div>
+    </div>
+  </div>
+
+  <div class="nda-card">
+    <div class="nda-card-head">
+      <div class="nda-card-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      </div>
+      <div>
+        <div class="nda-card-title">Confidentiality Agreement</div>
+        <div class="nda-card-sub">// scroll to review · signature required below</div>
+      </div>
+    </div>
+
+    <div class="nda-body">
+      <h4>1. Purpose</h4>
+      <p>This Non-Disclosure Agreement ("Agreement") is entered into between <strong>Trading Floor</strong> ("Disclosing Party") and the undersigned ("Receiving Party") for the purpose of evaluating a confidential beta product and providing feedback to help improve it.</p>
+
+      <h4>2. Confidential Information</h4>
+      <p>"Confidential Information" includes, without limitation: the existence and functionality of the Trading Floor beta product, its user interface, features, algorithms, AI models, stock picking methodology, risk scoring system, portfolio performance projections, business model, financial structure, pricing plans, and any other non-public information disclosed to the Receiving Party during their use of the beta.</p>
+
+      <h4>3. Obligations of the Receiving Party</h4>
+      <p>The Receiving Party agrees to: (a) hold all Confidential Information in strict confidence; (b) not disclose, publish, or share Confidential Information with any third party; (c) not post screenshots, recordings, or descriptions of the product on social media, blogs, or public forums; (d) not use the Confidential Information for any purpose other than providing feedback to Trading Floor; and (e) not attempt to reverse engineer, replicate, or compete with the product.</p>
+
+      <h4>4. Term</h4>
+      <p>This Agreement remains in effect for a period of <strong>two (2) years</strong> from the date of signature, or until Trading Floor publicly launches the product, whichever comes first. Obligations of confidentiality survive termination.</p>
+
+      <h4>5. Feedback</h4>
+      <p>Any feedback, suggestions, or improvements shared by the Receiving Party regarding the product may be used by Trading Floor without obligation or compensation, and become the property of Trading Floor.</p>
+
+      <h4>6. No License</h4>
+      <p>This Agreement does not grant the Receiving Party any license, right, or ownership interest in the Confidential Information or any intellectual property of Trading Floor.</p>
+
+      <h4>7. Governing Law</h4>
+      <p>This Agreement shall be governed by the laws of the State of Arizona, United States. Any disputes arising from this Agreement shall be resolved in the courts of Maricopa County, Arizona.</p>
+
+      <h4>8. Acknowledgment</h4>
+      <p>By signing below, the Receiving Party acknowledges that they have read, understood, and agree to be bound by the terms of this Agreement.</p>
+    </div>
+
+    <div class="nda-form-row">
+      <div class="nda-field">
+        <label for="nda-name">Full Legal Name</label>
+        <input type="text" id="nda-name" placeholder="Jane Doe" oninput="validateNDA()" />
+      </div>
+      <div class="nda-field">
+        <label for="nda-email">Email</label>
+        <input type="email" id="nda-email" placeholder="jane@example.com" oninput="validateNDA()" />
+      </div>
+    </div>
+    <div class="nda-form-row">
+      <div class="nda-field">
+        <label for="nda-company">Company / Role (Optional)</label>
+        <input type="text" id="nda-company" placeholder="Acme Corp — Investor" />
+      </div>
+      <div class="nda-field">
+        <label for="nda-date">Date</label>
+        <input type="text" id="nda-date" readonly />
+      </div>
+    </div>
+
+    <div class="nda-signature-block">
+      <div class="nda-sig-label">Signature — type your full name to sign</div>
+      <input type="text" id="nda-signature" class="nda-sig-input" placeholder="Your signature here" oninput="validateNDA()" />
+      <div class="nda-sig-meta">
+        <span>// typed signatures have the same legal effect as a handwritten signature under the U.S. ESIGN Act</span>
+        <span id="sig-timestamp"></span>
+      </div>
+    </div>
+
+    <div class="nda-checkbox-row" id="nda-checkbox-row" onclick="toggleConsent()">
+      <div class="nda-checkbox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div class="nda-checkbox-text">
+        I have read and agree to the terms above. I understand that my signature is legally binding and that I will maintain strict confidentiality regarding the Trading Floor beta product.
+      </div>
+    </div>
+
+    <button class="nda-submit" id="nda-submit" onclick="submitNDA()" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      Sign & Access Terminal
+    </button>
+
+    <div class="nda-note">// a copy of this signed agreement will be emailed to you and the Trading Floor team</div>
+  </div>
+</div>
+
+<!-- ==================== DEMO PAGE ==================== -->
+<div class="container demo-page" id="demo-page">
+
+  <div class="hero">
+    <div class="hero-eyebrow">Investor Profile</div>
+    <h1 class="hero-title">Trade with <em>conviction.</em><br>Not noise.</h1>
+    <p class="hero-sub">Personalized stock picks tailored to your goals, with live market data, portfolio performance analysis, and AI-driven predictive outlook on every position.</p>
+  </div>
+
+  <!-- DIAGNOSTIC PANEL — shows whether live data layer is working -->
+  <div id="diag-panel" style="background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-family: 'JetBrains Mono', monospace; font-size: 11px;">
+    <span style="color: var(--text-3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600;">Data feeds</span>
+    <span id="diag-finnhub-quote" style="display: inline-flex; align-items: center; gap: 6px; color: var(--text-3);">
+      <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-4);"></span>
+      <span>Finnhub Quote</span>
+    </span>
+    <span id="diag-finnhub-history" style="display: inline-flex; align-items: center; gap: 6px; color: var(--text-3);">
+      <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-4);"></span>
+      <span>Finnhub History</span>
+    </span>
+    <span id="diag-yahoo" style="display: inline-flex; align-items: center; gap: 6px; color: var(--text-3);">
+      <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--text-4);"></span>
+      <span>Yahoo Backup</span>
+    </span>
+    <span id="diag-status" style="margin-left: auto; color: var(--text-3); letter-spacing: 0.05em;">Testing…</span>
+  </div>
+
+  <div id="quiz">
+    <div class="progress-wrap">
+      <div class="progress-row">
+        <span class="progress-text">Question <span class="num" id="progress-text">01</span> / 07</span>
+        <span class="progress-pct" id="progress-pct">14%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:14%"></div></div>
+    </div>
+
+    <div class="step active" data-step="1">
+      <div class="q-eyebrow">Risk Tolerance</div>
+      <div class="q-text">How would you describe your appetite for risk?</div>
+      <div class="opt-grid">
+        <button class="opt-btn" data-q="1" data-val="very_conservative" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Very conservative</div><div class="opt-sub">Preservation of capital is my top priority</div></div></button>
+        <button class="opt-btn" data-q="1" data-val="conservative" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Conservative</div><div class="opt-sub">Limited risk for modest, steady returns</div></div></button>
+        <button class="opt-btn" data-q="1" data-val="moderate" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Moderate</div><div class="opt-sub">Balanced approach between risk and return</div></div></button>
+        <button class="opt-btn" data-q="1" data-val="aggressive" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Aggressive</div><div class="opt-sub">Seeking higher returns, comfortable with risk</div></div></button>
+        <button class="opt-btn" data-q="1" data-val="very_aggressive" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Very aggressive</div><div class="opt-sub">Maximizing returns is the priority — willing to accept big swings</div></div></button>
+      </div>
+      <div class="nav-row"><div></div><button class="btn-next" id="next-1" onclick="nextStep(1)" disabled>Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button></div>
+    </div>
+
+    <div class="step" data-step="2">
+      <div class="q-eyebrow">Behavior Under Pressure</div>
+      <div class="q-text">In a major market downturn, how likely are you to sell?</div>
+      <div class="opt-grid">
+        <button class="opt-btn" data-q="2" data-val="very_likely" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Very likely</div><div class="opt-sub">I'd want out fast</div></div></button>
+        <button class="opt-btn" data-q="2" data-val="likely" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Likely</div><div class="opt-sub">It would be difficult to hold</div></div></button>
+        <button class="opt-btn" data-q="2" data-val="neutral" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Neutral</div><div class="opt-sub">I'd evaluate the situation calmly</div></div></button>
+        <button class="opt-btn" data-q="2" data-val="unlikely" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Unlikely</div><div class="opt-sub">I'd hold and stay the course</div></div></button>
+        <button class="opt-btn" data-q="2" data-val="very_unlikely" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Very unlikely</div><div class="opt-sub">I'd probably buy more</div></div></button>
+      </div>
+      <div class="nav-row"><button class="btn-back" onclick="prevStep(2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Back</button><button class="btn-next" id="next-2" onclick="nextStep(2)" disabled>Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button></div>
+    </div>
+
+    <div class="step" data-step="3">
+      <div class="q-eyebrow">Investment Goals</div>
+      <div class="q-text">What's the primary reason you want to invest?</div>
+      <div class="opt-grid">
+        <button class="opt-btn" data-q="3" data-val="wealth_growth" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Wealth growth</div><div class="opt-sub">Build long-term net worth</div></div></button>
+        <button class="opt-btn" data-q="3" data-val="retirement" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Retirement planning</div><div class="opt-sub">Secure my financial future</div></div></button>
+        <button class="opt-btn" data-q="3" data-val="income" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Supplemental income</div><div class="opt-sub">Generate regular cash flow</div></div></button>
+        <button class="opt-btn" data-q="3" data-val="speculative" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Speculative trading</div><div class="opt-sub">High risk, high reward opportunities</div></div></button>
+        <button class="opt-btn" data-q="3" data-val="preservation" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Capital preservation</div><div class="opt-sub">Protect what I have from inflation</div></div></button>
+      </div>
+      <div class="nav-row"><button class="btn-back" onclick="prevStep(3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Back</button><button class="btn-next" id="next-3" onclick="nextStep(3)" disabled>Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button></div>
+    </div>
+
+    <div class="step" data-step="4">
+      <div class="q-eyebrow">Time Horizon</div>
+      <div class="q-text">How long before you'll need access to this money?</div>
+      <div class="opt-grid">
+        <button class="opt-btn" data-q="4" data-val="short" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Short-term</div><div class="opt-sub">Less than 1 year</div></div></button>
+        <button class="opt-btn" data-q="4" data-val="medium" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Medium-term</div><div class="opt-sub">1 to 5 years</div></div></button>
+        <button class="opt-btn" data-q="4" data-val="long" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Long-term</div><div class="opt-sub">5+ years, playing the long game</div></div></button>
+      </div>
+      <div class="nav-row"><button class="btn-back" onclick="prevStep(4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Back</button><button class="btn-next" id="next-4" onclick="nextStep(4)" disabled>Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button></div>
+    </div>
+
+    <div class="step" data-step="5">
+      <div class="q-eyebrow">Management Style</div>
+      <div class="q-text">How hands-on do you want to be?</div>
+      <div class="opt-grid">
+        <button class="opt-btn" data-q="5" data-val="active" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Active</div><div class="opt-sub">I want to trade frequently and adjust often</div></div></button>
+        <button class="opt-btn" data-q="5" data-val="semi" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Semi-active</div><div class="opt-sub">Periodic check-ins and adjustments</div></div></button>
+        <button class="opt-btn" data-q="5" data-val="passive" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Passive</div><div class="opt-sub">Set it and forget it, minimal involvement</div></div></button>
+      </div>
+      <div class="nav-row"><button class="btn-back" onclick="prevStep(5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Back</button><button class="btn-next" id="next-5" onclick="nextStep(5)" disabled>Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button></div>
+    </div>
+
+    <div class="step" data-step="6">
+      <div class="q-eyebrow">Initial Capital</div>
+      <div class="q-text">How much are you planning to invest initially?</div>
+      <div class="opt-grid">
+        <button class="opt-btn" data-q="6" data-val="under10k" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Under $10,000</div></div></button>
+        <button class="opt-btn" data-q="6" data-val="10k_25k" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">$10,000 — $25,000</div></div></button>
+        <button class="opt-btn" data-q="6" data-val="25k_50k" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">$25,000 — $50,000</div></div></button>
+        <button class="opt-btn" data-q="6" data-val="50k_100k" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">$50,000 — $100,000</div></div></button>
+        <button class="opt-btn" data-q="6" data-val="over100k" onclick="selectOpt(this)"><div class="opt-check"><div class="opt-check-inner"></div></div><div class="opt-text"><div class="opt-main">Over $100,000</div></div></button>
+      </div>
+      <div class="nav-row"><button class="btn-back" onclick="prevStep(6)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Back</button><button class="btn-next" id="next-6" onclick="nextStep(6)" disabled>Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button></div>
+    </div>
+
+    <div class="step" data-step="7">
+      <div class="q-eyebrow">Additional Context — Optional</div>
+      <div class="q-text">Anything specific we should factor in?</div>
+      <textarea class="input-field" id="extra-context" placeholder="e.g. interested in AI and tech, want dividend income, avoiding crypto, trying to hit $50k in 2 years..."></textarea>
+      <div class="nav-row"><button class="btn-back" onclick="prevStep(7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg> Back</button><button class="btn-next" id="next-7" onclick="submitQuestionnaire()">Generate analysis <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg></button></div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="loading-orb"></div>
+    <div class="loading-text" id="loading-text">Analyzing profile</div>
+  </div>
+
+  <div class="results" id="results">
+    <div id="error-container"></div>
+
+    <div class="profile-block">
+      <div class="profile-eyebrow">Your investor archetype</div>
+      <h2 class="profile-name" id="profile-name"></h2>
+      <div class="profile-tag" id="profile-tag"></div>
+      <p class="profile-desc" id="profile-desc"></p>
+    </div>
+
+    <div class="risk-card">
+      <div class="risk-head">
+        <span class="risk-title">Portfolio Risk Index</span>
+        <span class="risk-label-pill" id="risk-label"></span>
+      </div>
+      <div class="risk-body">
+        <div class="risk-score-row">
+          <div class="risk-score" id="risk-score-num">--</div>
+          <div class="risk-score-max">/ 100</div>
+        </div>
+        <div class="risk-bar-bg"><div class="risk-bar-fill" id="risk-bar"></div></div>
+        <div class="risk-note" id="risk-note"></div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h3 class="section-h">Your personalized picks</h3>
+      <span class="section-count">04 records · live</span>
+    </div>
+    <div class="picks-grid" id="picks-grid"></div>
+
+    <!-- WILD CARDS — off-the-radar picks aligned with strategy -->
+    <div id="wildcards-section" style="display:none;">
+      <div class="section-title">
+        <h3 class="section-h">Wild cards <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--amber); margin-left: 8px; font-weight: 500; letter-spacing: 0.05em;">⚡</span></h3>
+        <span class="section-count">04 off-the-radar · aligned</span>
+      </div>
+      <div style="font-size: 13px; color: var(--text-2); line-height: 1.6; margin-bottom: 14px; max-width: 640px;">// Under-the-radar picks our system surfaced based on your profile. Small caps, niche players, contrarian plays — names you wouldn't have found yourself.</div>
+      <div class="picks-grid" id="wildcards-grid"></div>
+    </div>
+
+    <!-- PORTFOLIO PERFORMANCE CARD -->
+    <div class="section-title">
+      <h3 class="section-h">Portfolio performance</h3>
+      <span class="section-count" id="perf-count">Backtest + projection</span>
+    </div>
+    <div class="perf-card" id="perf-card">
+      <div class="perf-head">
+        <div class="perf-title-block">
+          <div class="perf-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </div>
+          <div>
+            <div class="perf-title">Equal-weight simulation</div>
+            <div class="perf-sub" id="perf-sub">// capital split 25% across 4 picks</div>
+          </div>
+        </div>
+        <div class="perf-range-tabs" id="perf-range-tabs">
+          <button class="range-tab" data-range="1y" onclick="setPerfRange('1y')">1Y</button>
+          <button class="range-tab active" data-range="3y" onclick="setPerfRange('3y')">3Y</button>
+          <button class="range-tab" data-range="5y" onclick="setPerfRange('5y')">5Y</button>
+        </div>
+      </div>
+
+      <div class="perf-stats-grid" id="perf-stats">
+        <div class="perf-stat">
+          <div class="perf-stat-label">Starting</div>
+          <div class="perf-stat-val" id="perf-start">—</div>
+          <div class="perf-stat-meta" id="perf-start-date">—</div>
+        </div>
+        <div class="perf-stat">
+          <div class="perf-stat-label">Today</div>
+          <div class="perf-stat-val" id="perf-now">—</div>
+          <div class="perf-stat-meta" id="perf-now-meta">—</div>
+        </div>
+        <div class="perf-stat">
+          <div class="perf-stat-label">Projected (1Y)</div>
+          <div class="perf-stat-val" id="perf-proj">—</div>
+          <div class="perf-stat-meta" id="perf-proj-range">—</div>
+        </div>
+        <div class="perf-stat">
+          <div class="perf-stat-label">vs S&P 500</div>
+          <div class="perf-stat-val" id="perf-vs-spy">—</div>
+          <div class="perf-stat-meta" id="perf-vs-spy-meta">—</div>
+        </div>
+      </div>
+
+      <div class="perf-chart-legend">
+        <div class="legend-item"><span class="legend-dash" style="background: #ffaa00;"></span>Your portfolio</div>
+        <div class="legend-item"><span class="legend-dash" style="background: #5c6370;"></span>S&P 500</div>
+        <div class="legend-item"><span class="legend-dash dashed" style="color: #ffaa00;"></span>Projection</div>
+        <div class="legend-item"><span class="legend-band" style="background: #ffaa00;"></span>Confidence band</div>
+      </div>
+
+      <div class="perf-chart-wrap" id="perf-chart-wrap">
+        <div class="perf-loading" id="perf-loading">Loading historical data</div>
+        <canvas id="perf-chart" style="display:none;"></canvas>
+      </div>
+    </div>
+
+    <div class="divider"><div class="divider-line"></div><span class="divider-text">Trade Risk Analyzer</span><div class="divider-line"></div></div>
+
+    <div class="calc-card">
+      <div class="calc-body">
+        <h3 class="calc-h">Test a specific trade</h3>
+        <p class="calc-sub">Enter any ticker and your planned entry to see if this trade aligns with your investor profile.</p>
+        <div class="calc-grid">
+          <div class="calc-field">
+            <label for="calc-ticker">Ticker <button class="fetch-btn" id="fetch-quote-btn" onclick="fetchQuoteForCalc()" disabled>Get Live Quote</button></label>
+            <input type="text" id="calc-ticker" placeholder="AAPL" maxlength="6" oninput="updateCalcBtn(); updateFetchBtn();" style="text-transform: uppercase;" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-entry">Entry Price ($)</label>
+            <input type="number" id="calc-entry" placeholder="175.50" step="0.01" oninput="updateCalcBtn()" />
+          </div>
+        </div>
+        <div class="live-quote-display" id="live-quote-display">
+          <div class="lqd-left">
+            <span class="lqd-ticker" id="lqd-ticker">--</span>
+            <span class="lqd-price" id="lqd-price">$--</span>
+            <span class="lqd-change" id="lqd-change">--</span>
+          </div>
+          <div class="lqd-meta" id="lqd-meta">Live · autofill</div>
+        </div>
+        <div class="calc-grid">
+          <div class="calc-field">
+            <label for="calc-position">Position Size ($)</label>
+            <input type="number" id="calc-position" placeholder="1000" oninput="updateCalcBtn()" />
+          </div>
+          <div class="calc-field">
+            <label for="calc-direction">Direction</label>
+            <select id="calc-direction">
+              <option value="long">Long (Buy)</option>
+              <option value="short">Short (Sell)</option>
+            </select>
+          </div>
+        </div>
+        <button class="calc-btn" id="calc-btn" onclick="runRiskCalc()" disabled>Run Risk Analysis</button>
+        <div class="calc-result" id="calc-result">
+          <div class="calc-result-head">
+            <div class="calc-score-block">
+              <div class="calc-score" id="calc-score">--</div>
+              <div class="calc-score-max">/ 100</div>
+            </div>
+            <div class="calc-verdict" id="calc-verdict">--</div>
+          </div>
+          <div class="calc-text" id="calc-text"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"><div class="divider-line"></div><span class="divider-text">Beta Feedback</span><div class="divider-line"></div></div>
+
+    <div class="feedback-block" id="feedback-block">
+      <div class="fb-eyebrow">Help shape the product</div>
+      <h3 class="fb-h">Tell us what you really think.</h3>
+      <p class="fb-sub">Be brutally honest. We want to know if this is actually useful or just another fintech app you'll forget about in a week.</p>
+
+      <div class="fb-q">
+        <label class="fb-q-label"><span class="num">01</span>How well did the picks match your actual investor goals?</label>
+        <div class="rating-row" data-fb="picks">
+          <button class="rating-btn" onclick="rateBtn(this, 'picks', 1)">1</button><button class="rating-btn" onclick="rateBtn(this, 'picks', 2)">2</button><button class="rating-btn" onclick="rateBtn(this, 'picks', 3)">3</button><button class="rating-btn" onclick="rateBtn(this, 'picks', 4)">4</button><button class="rating-btn" onclick="rateBtn(this, 'picks', 5)">5</button>
+        </div>
+        <div class="rating-scale"><span>Generic</span><span>Perfectly tailored</span></div>
+      </div>
+
+      <div class="fb-q">
+        <label class="fb-q-label"><span class="num">02</span>How interesting were the wild card picks (off-the-radar names you wouldn't have found yourself)?</label>
+        <div class="rating-row" data-fb="wildcards">
+          <button class="rating-btn" onclick="rateBtn(this, 'wildcards', 1)">1</button><button class="rating-btn" onclick="rateBtn(this, 'wildcards', 2)">2</button><button class="rating-btn" onclick="rateBtn(this, 'wildcards', 3)">3</button><button class="rating-btn" onclick="rateBtn(this, 'wildcards', 4)">4</button><button class="rating-btn" onclick="rateBtn(this, 'wildcards', 5)">5</button>
+        </div>
+        <div class="rating-scale"><span>Boring / unfit</span><span>Genuine discovery</span></div>
+      </div>
+
+      <div class="fb-q">
+        <label class="fb-q-label"><span class="num">03</span>How useful was the portfolio performance view (backtest + projection)?</label>
+        <div class="rating-row" data-fb="perf">
+          <button class="rating-btn" onclick="rateBtn(this, 'perf', 1)">1</button><button class="rating-btn" onclick="rateBtn(this, 'perf', 2)">2</button><button class="rating-btn" onclick="rateBtn(this, 'perf', 3)">3</button><button class="rating-btn" onclick="rateBtn(this, 'perf', 4)">4</button><button class="rating-btn" onclick="rateBtn(this, 'perf', 5)">5</button>
+        </div>
+        <div class="rating-scale"><span>Useless</span><span>Made me want to invest</span></div>
+      </div>
+
+      <div class="fb-q">
+        <label class="fb-q-label"><span class="num">04</span>How useful was the predictive analysis (outlook + key levels) for each pick?</label>
+        <div class="rating-row" data-fb="predict">
+          <button class="rating-btn" onclick="rateBtn(this, 'predict', 1)">1</button><button class="rating-btn" onclick="rateBtn(this, 'predict', 2)">2</button><button class="rating-btn" onclick="rateBtn(this, 'predict', 3)">3</button><button class="rating-btn" onclick="rateBtn(this, 'predict', 4)">4</button><button class="rating-btn" onclick="rateBtn(this, 'predict', 5)">5</button>
+        </div>
+        <div class="rating-scale"><span>Useless</span><span>Genuinely insightful</span></div>
+      </div>
+
+      <div class="fb-q">
+        <label class="fb-q-label"><span class="num">05</span>How useful was the risk calculator for the trade you tested?</label>
+        <div class="rating-row" data-fb="calc">
+          <button class="rating-btn" onclick="rateBtn(this, 'calc', 1)">1</button><button class="rating-btn" onclick="rateBtn(this, 'calc', 2)">2</button><button class="rating-btn" onclick="rateBtn(this, 'calc', 3)">3</button><button class="rating-btn" onclick="rateBtn(this, 'calc', 4)">4</button><button class="rating-btn" onclick="rateBtn(this, 'calc', 5)">5</button>
+        </div>
+        <div class="rating-scale"><span>Useless</span><span>Would actually use it</span></div>
+      </div>
+
+      <div class="fb-q">
+        <label class="fb-q-label"><span class="num">06</span>Would you switch from your current brokerage if this had a profit-share model (free unless you make money)?</label>
+        <div class="rating-row" data-fb="switch">
+          <button class="rating-btn" onclick="rateBtn(this, 'switch', 1)">1</button><button class="rating-btn" onclick="rateBtn(this, 'switch', 2)">2</button><button class="rating-btn" onclick="rateBtn(this, 'switch', 3)">3</button><button class="rating-btn" onclick="rateBtn(this, 'switch', 4)">4</button><button class="rating-btn" onclick="rateBtn(this, 'switch', 5)">5</button>
+        </div>
+        <div class="rating-scale"><span>No way</span><span>Switch tomorrow</span></div>
+      </div>
+
+      <div class="fb-q">
+        <label class="fb-q-label"><span class="num">07</span>What's the ONE thing this needs to be a 10/10 product for you?</label>
+        <textarea id="fb-text" class="fb-text" placeholder="Be specific. The more honest, the more useful."></textarea>
+      </div>
+
+      <button class="fb-submit" onclick="submitFeedback()">Submit Feedback</button>
+    </div>
+
+    <div class="thank-you" id="thank-you"><strong>Feedback received.</strong> Your session log was sent to the team automatically. Use the buttons below if you want to keep a copy.</div>
+
+    <div class="summary-card" id="summary-card">
+      <h3 class="summary-h">Your test session</h3>
+      <p class="summary-sub">Send this back so we can review your full session along with your feedback.</p>
+      <div class="summary-actions">
+        <button class="summary-btn primary" onclick="copySession()">Copy Log</button>
+        <button class="summary-btn" onclick="downloadSession()">Download .txt</button>
+        <button class="summary-btn" onclick="restartQuestionnaire()">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>© Trading Floor</span>
+    <span class="dot"></span>
+    <span>Private Beta</span>
+    <span class="dot"></span>
+    <span>Live feed via Yahoo Finance</span>
+  </div>
+</div>
+
+<script>
+/* ===================================================
+   CONFIGURATION
+=================================================== */
+// All API keys live server-side now. The browser only talks to /api/* endpoints.
+// No keys in this file. Safe to share publicly.
+
+// fetch helper with timeout — uses AbortController instead of AbortSignal.timeout()
+// because some browser extensions (notably ad blockers + Chrome dev extensions) can't
+// serialize AbortSignal objects across postMessage boundaries
+function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const opts = { ...options, signal: controller.signal };
+  return fetch(url, opts).finally(() => clearTimeout(timer));
+}
+
+/* ===================================================
+   STATE
+=================================================== */
+const answers = {};
+const totalSteps = 7;
+let currentStep = 1;
+let sessionData = {};
+let feedbackRatings = { picks: null, wildcards: null, perf: null, predict: null, calc: null, switch: null };
+let ndaData = null;
+let consentChecked = false;
+let perfChart = null;
+let perfState = { range: '3y', backtestData: null };
+
+/* ===================================================
+   CLOCK + DATE
+=================================================== */
+function updateClock() {
+  const d = new Date();
+  const t = d.toUTCString().split(' ')[4];
+  const el = document.getElementById('clock');
+  if (el) el.textContent = t;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function initDate() {
+  const dateInput = document.getElementById('nda-date');
+  const sigTime = document.getElementById('sig-timestamp');
+  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  if (dateInput) dateInput.value = today;
+  if (sigTime) sigTime.textContent = new Date().toISOString();
+}
+initDate();
+
+/* ===================================================
+   NDA FLOW
+=================================================== */
+// Restore NDA from sessionStorage if already signed this session
+const existingNDA = sessionStorage.getItem('tf_nda_signed');
+if (existingNDA) {
+  try {
+    ndaData = JSON.parse(existingNDA);
+    document.getElementById('nda-page').style.display = 'none';
+    document.getElementById('demo-page').classList.add('active');
+    setTimeout(runDiagnostics, 100);
+  } catch (e) { /* ignore, fresh start */ }
+}
+
+function toggleConsent() {
+  consentChecked = !consentChecked;
+  document.getElementById('nda-checkbox-row').classList.toggle('checked', consentChecked);
+  validateNDA();
+}
+
+function validateNDA() {
+  const name = document.getElementById('nda-name').value.trim();
+  const email = document.getElementById('nda-email').value.trim();
+  const signature = document.getElementById('nda-signature').value.trim();
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const signatureMatches = signature.toLowerCase() === name.toLowerCase();
+  const isValid = name && validEmail && signature && signatureMatches && consentChecked;
+  document.getElementById('nda-submit').disabled = !isValid;
+}
+
+async function submitNDA() {
+  const btn = document.getElementById('nda-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation: spin 0.8s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> Submitting...';
+
+  const payload = {
+    name: document.getElementById('nda-name').value.trim(),
+    email: document.getElementById('nda-email').value.trim(),
+    company: document.getElementById('nda-company').value.trim() || 'Not specified',
+    signature: document.getElementById('nda-signature').value.trim(),
+    date: document.getElementById('nda-date').value,
+    timestamp: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    nda_version: '1.0'
+  };
+
+  // Send to backend, which emails it to the team
+  try {
+    await fetchWithTimeout('/api/nda', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }, 10000);
+  } catch (e) {
+    // Don't block user even if email fails — they shouldn't have to retry
+    console.log('NDA backend submission failed:', e);
+  }
+
+  ndaData = payload;
+  sessionStorage.setItem('tf_nda_signed', JSON.stringify(payload));
+
+  // Transition to demo page
+  document.getElementById('nda-page').style.display = 'none';
+  document.getElementById('demo-page').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(runDiagnostics, 100);
+}
+
+/* ===================================================
+   QUESTIONNAIRE
+=================================================== */
+function selectOpt(btn) {
+  const q = btn.dataset.q;
+  document.querySelectorAll(`.opt-btn[data-q="${q}"]`).forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  answers[q] = btn.dataset.val;
+  const nextBtn = document.getElementById(`next-${q}`);
+  if (nextBtn) nextBtn.disabled = false;
+}
+
+function nextStep(from) {
+  if (!answers[from] && from < 7) return;
+  document.querySelector(`[data-step="${from}"]`).classList.remove('active');
+  const next = from + 1;
+  currentStep = next;
+  document.querySelector(`[data-step="${next}"]`).classList.add('active');
+  updateProgress(next);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function prevStep(from) {
+  document.querySelector(`[data-step="${from}"]`).classList.remove('active');
+  const prev = from - 1;
+  currentStep = prev;
+  document.querySelector(`[data-step="${prev}"]`).classList.add('active');
+  updateProgress(prev);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateProgress(step) {
+  const pct = Math.round((step / totalSteps) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = String(step).padStart(2, '0');
+  document.getElementById('progress-pct').textContent = pct + '%';
+}
+
+/* ===================================================
+   MARKET DATA — Finnhub primary, Yahoo fallback for long history
+=================================================== */
+
+// Live quote via backend proxy (hides Finnhub key)
+async function fetchFinnhubQuote(ticker) {
+  try {
+    const res = await fetchWithTimeout(`/api/quote?ticker=${encodeURIComponent(ticker)}`, {}, 10000);
+    if (!res.ok) {
+      console.warn(`[quote ${ticker}] HTTP ${res.status}`);
+      return null;
+    }
+    const data = await res.json();
+    if (!data.price || data.price === 0) {
+      console.warn(`[quote ${ticker}] No price returned`);
+      return null;
+    }
+    return {
+      ticker, price: data.price, change: data.change, changePct: data.changePct,
+      prevClose: data.prevClose, dayHigh: data.dayHigh, dayLow: data.dayLow, open: data.open,
+      currency: 'USD', marketState: isMarketOpen() ? 'REGULAR' : 'CLOSED', source: 'backend'
+    };
+  } catch (e) {
+    console.warn(`[quote ${ticker}] error:`, e.message);
+    return null;
+  }
+}
+
+// History via backend proxy
+async function fetchFinnhubHistory(ticker, days = 30) {
+  try {
+    const res = await fetchWithTimeout(`/api/history?ticker=${encodeURIComponent(ticker)}&days=${days}`, {}, 10000);
+    if (!res.ok) {
+      console.warn(`[history ${ticker}] HTTP ${res.status}`);
+      return null;
+    }
+    const data = await res.json();
+    if (!data.closes || data.closes.length < 2) {
+      console.warn(`[history ${ticker}] Bad response`);
+      return null;
+    }
+    return {
+      closes: data.closes,
+      timestamps: data.timestamps,
+      closesOnly: data.closes
+    };
+  } catch (e) {
+    console.warn(`[history ${ticker}] error:`, e.message);
+    return null;
+  }
+}
+
+function isMarketOpen() {
+  const now = new Date();
+  const day = now.getUTCDay();
+  if (day === 0 || day === 6) return false;
+  const hour = now.getUTCHours();
+  const etHour = (hour - 4 + 24) % 24;
+  return etHour >= 9 && etHour < 16;
+}
+
+// Pings each data source with a known ticker (AAPL) to show users which feeds work
+async function runDiagnostics() {
+  const setStatus = (id, ok, label) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const dot = el.querySelector('span:first-child');
+    const text = el.querySelector('span:last-child');
+    if (ok === null) {
+      dot.style.background = 'var(--text-4)';
+      el.style.color = 'var(--text-3)';
+    } else if (ok) {
+      dot.style.background = 'var(--green)';
+      dot.style.boxShadow = '0 0 6px var(--green)';
+      el.style.color = 'var(--green)';
+      text.textContent = label + ' ✓';
+    } else {
+      dot.style.background = 'var(--red)';
+      dot.style.boxShadow = '0 0 6px var(--red)';
+      el.style.color = 'var(--red)';
+      text.textContent = label + ' ✗';
+    }
+  };
+  const statusEl = document.getElementById('diag-status');
+
+  // Test Finnhub Quote
+  const fnQuote = await fetchFinnhubQuote('AAPL');
+  setStatus('diag-finnhub-quote', !!fnQuote, 'Finnhub Quote');
+
+  // Test Finnhub History
+  const fnHist = await fetchFinnhubHistory('AAPL', 30);
+  setStatus('diag-finnhub-history', !!fnHist, 'Finnhub History');
+
+  // Test Yahoo (only if Finnhub failed something — saves a request)
+  let yahooOk = null;
+  if (!fnQuote || !fnHist) {
+    const yh = await fetchYahooData('AAPL', '1mo', '1d');
+    yahooOk = !!yh;
+    setStatus('diag-yahoo', yahooOk, 'Yahoo Backup');
+  } else {
+    const el = document.getElementById('diag-yahoo');
+    if (el) {
+      el.querySelector('span:first-child').style.background = 'var(--text-4)';
+      el.style.color = 'var(--text-3)';
+      el.querySelector('span:last-child').textContent = 'Yahoo Backup (idle)';
+    }
+  }
+
+  // Overall status
+  if (fnQuote && fnHist) {
+    statusEl.textContent = 'All systems operational';
+    statusEl.style.color = 'var(--green)';
+  } else if (fnQuote || yahooOk) {
+    statusEl.textContent = 'Partial — fallbacks active';
+    statusEl.style.color = 'var(--amber)';
+  } else {
+    statusEl.textContent = 'Live data unavailable — check console';
+    statusEl.style.color = 'var(--red)';
+  }
+}
+
+// Yahoo data fetcher — DEPRECATED in backend version, returns null (kept for compatibility)
+// Historical data now comes from Finnhub via the /api/history backend proxy
+async function fetchYahooData(ticker, range = '1mo', interval = '1d') {
+  return null;
+}
+
+// Unified quote+history (used by picks)
+// CRITICAL: quote and history are independent - we show a quote even if history fails
+async function fetchYahooQuote(ticker) {
+  let quote = null;
+  let history = null;
+
+  // Step 1: Get the live quote (try Finnhub first, then Yahoo)
+  quote = await fetchFinnhubQuote(ticker);
+  if (!quote) {
+    // Fallback: pull quote from Yahoo
+    const yahoo = await fetchYahooData(ticker, '1mo', '1d');
+    if (yahoo) {
+      const meta = yahoo.meta;
+      const price = meta.regularMarketPrice;
+      const prevClose = meta.chartPreviousClose || meta.previousClose;
+      quote = {
+        ticker: meta.symbol, price, change: price - prevClose,
+        changePct: ((price - prevClose) / prevClose) * 100,
+        prevClose, currency: meta.currency || 'USD',
+        marketState: meta.marketState || 'CLOSED',
+        source: 'yahoo'
+      };
+      // Yahoo gave us history for free
+      history = yahoo.closesOnly;
+    }
+  }
+
+  // If we still don't have a quote, give up
+  if (!quote) return null;
+
+  // Step 2: Get history independently (don't fail if this fails)
+  if (!history) {
+    const hist = await fetchFinnhubHistory(ticker, 30);
+    if (hist) {
+      history = hist.closes;
+    } else {
+      // Last resort: try Yahoo for history only
+      const yh = await fetchYahooData(ticker, '1mo', '1d');
+      if (yh) history = yh.closesOnly;
+    }
+  }
+
+  // If history still failed, fake a 2-point series so sparkline shows the day's move
+  if (!history || history.length < 2) {
+    history = [quote.prevClose, quote.price];
+  }
+
+  return { ...quote, history };
+}
+
+// Hybrid history fetch for performance chart — all via backend now
+// Note: 3Y/5Y will only work if your Finnhub plan supports longer history.
+// On free tier, only 1Y reliably works.
+async function fetchPerfHistory(ticker, range) {
+  const dayMap = { '1y': 365, '3y': 1095, '5y': 1825 };
+  const days = dayMap[range] || 365;
+  const hist = await fetchFinnhubHistory(ticker, days);
+  if (hist) return { closesOnly: hist.closes, timestamps: hist.timestamps };
+  return null;
+}
+
+function renderSparkline(svgEl, history, isUp) {
+  if (!history || history.length < 2) return;
+  const w = 124, h = 38;
+  const min = Math.min(...history);
+  const max = Math.max(...history);
+  const range = max - min || 1;
+  const stepX = w / (history.length - 1);
+  const points = history.map((v, i) => `${i * stepX},${h - ((v - min) / range) * h}`).join(' ');
+  const color = isUp ? '#00d97e' : '#ff4757';
+  const lastY = h - ((history[history.length-1] - min) / range) * h;
+  const lastX = (history.length-1) * stepX;
+  const areaPoints = points + ` ${lastX},${h} 0,${h}`;
+  const gradId = 'g' + Math.random().toString(36).slice(2,8);
+  svgEl.innerHTML = `
+    <defs>
+      <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${color}" stop-opacity="0.3"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <polygon points="${areaPoints}" fill="url(#${gradId})"/>
+    <polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${lastX}" cy="${lastY}" r="2.5" fill="${color}"/>
+  `;
+}
+
+async function loadLiveQuoteForPick(ticker, cardEl) {
+  const quoteBlock = cardEl.querySelector('.quote-row');
+  const quote = await fetchYahooQuote(ticker);
+  if (!quote) {
+    quoteBlock.innerHTML = `<div class="quote-left"><div class="quote-loading" style="color: var(--red);">Live feed unavailable for ${ticker}</div></div>`;
+    return null;
+  }
+  const isUp = quote.change >= 0;
+  const arrow = isUp ? '↑' : '↓';
+  const priceClass = quote.change > 0 ? 'up' : (quote.change < 0 ? 'down' : 'flat');
+  const sign = quote.change > 0 ? '+' : '';
+  quoteBlock.innerHTML = `
+    <div class="quote-left">
+      <div class="quote-price-row">
+        <span class="quote-price">$${quote.price.toFixed(2)}</span>
+        <span class="quote-change ${priceClass}">${arrow} ${sign}${quote.change.toFixed(2)} · ${sign}${quote.changePct.toFixed(2)}%</span>
+      </div>
+      <div class="quote-meta">
+        ${quote.marketState === 'REGULAR' ? '<span class="live-tag">Live</span>' : '<span>' + quote.marketState + '</span>'}
+        <span>${quote.currency}</span>
+      </div>
+    </div>
+    <div class="sparkline-wrap"><svg class="sparkline-svg" viewBox="0 0 124 38" preserveAspectRatio="none"></svg><span class="sparkline-label">30D</span></div>
+  `;
+  const svgEl = quoteBlock.querySelector('.sparkline-svg');
+  const monthChange = quote.history.length > 1 ? quote.history[quote.history.length-1] - quote.history[0] : 0;
+  renderSparkline(svgEl, quote.history, monthChange >= 0);
+  return quote;
+}
+
+/* ===================================================
+   PREDICTIVE ANALYSIS
+=================================================== */
+async function generatePredictiveAnalysis(ticker, currentPrice, history, profileSummary) {
+  const recentPrices = history.slice(-10).map(p => p.toFixed(2)).join(', ');
+  const periodHigh = Math.max(...history).toFixed(2);
+  const periodLow = Math.min(...history).toFixed(2);
+  const prompt = `Analyze ${ticker} for short-term outlook based on real price action.
+
+CURRENT PRICE: $${currentPrice}
+30-DAY RANGE: $${periodLow} - $${periodHigh}
+RECENT 10-DAY CLOSES: ${recentPrices}
+
+INVESTOR CONTEXT:
+${profileSummary}
+
+Return ONLY a raw JSON object (no markdown, no backticks):
+{
+  "outlook": "Bullish | Neutral | Bearish",
+  "analysis": "string (2 sentences max — short-term technical and fundamental view based on the actual price data)",
+  "support": number (key support price level, must be a realistic number near the price),
+  "resistance": number (key resistance price level, must be a realistic number near the price),
+  "targetHorizon": "string (e.g. 1-2 weeks, 30 days)"
+}`;
+  try {
+    const response = await fetchWithTimeout('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, max_tokens: 500 })
+    }, 25000);
+    if (!response.ok) return null;
+    const data = await response.json();
+    const raw = data.text || '';
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+    if (typeof parsed.support !== 'number' || typeof parsed.resistance !== 'number') return null;
+    return parsed;
+  } catch (e) { return null; }
+}
+
+function renderPredictBlock(cardEl, predict) {
+  const block = cardEl.querySelector('.predict-block');
+  if (!predict) {
+    block.innerHTML = `<div class="predict-head"><span class="predict-label">Predictive Analysis</span></div><div class="predict-text" style="color: var(--text-3); font-style: italic;">Analysis temporarily unavailable.</div>`;
+    return;
+  }
+  const outlookClass = predict.outlook === 'Bullish' ? 'outlook-bullish' : predict.outlook === 'Bearish' ? 'outlook-bearish' : 'outlook-neutral';
+  block.innerHTML = `
+    <div class="predict-head">
+      <span class="predict-label">Predictive Outlook</span>
+      <span class="predict-outlook ${outlookClass}">${predict.outlook}</span>
+    </div>
+    <div class="predict-text">${predict.analysis}</div>
+    <div class="predict-levels">
+      <div class="level-item"><span class="level-label">Support</span><span class="level-val support">$${Number(predict.support).toFixed(2)}</span></div>
+      <div class="level-item"><span class="level-label">Resistance</span><span class="level-val resistance">$${Number(predict.resistance).toFixed(2)}</span></div>
+      <div class="level-item"><span class="level-label">Horizon</span><span class="level-val neutral">${predict.targetHorizon}</span></div>
+    </div>
+  `;
+}
+
+/* ===================================================
+   PORTFOLIO PERFORMANCE
+=================================================== */
+function getCapitalAmount() {
+  const map = { under10k: 5000, '10k_25k': 17500, '25k_50k': 37500, '50k_100k': 75000, over100k: 150000 };
+  return map[answers[6]] || 25000;
+}
+
+async function buildPortfolioBacktest(tickers, range) {
+  const fetchPromises = tickers.map(t => fetchPerfHistory(t, range));
+  const spyPromise = fetchPerfHistory('SPY', range);
+  const results = await Promise.all([...fetchPromises, spyPromise]);
+  const spyData = results[results.length - 1];
+  const tickerDataRaw = results.slice(0, tickers.length);
+
+  // Filter out tickers where data fetch failed (instead of failing the whole chart)
+  const validIndices = [];
+  const tickerData = [];
+  tickerDataRaw.forEach((d, i) => {
+    if (d) {
+      validIndices.push(i);
+      tickerData.push(d);
+    }
+  });
+
+  // Need at least 1 ticker AND SPY for a meaningful chart
+  if (tickerData.length === 0 || !spyData) {
+    console.warn('[Performance] Failed to fetch any ticker data or SPY');
+    return null;
+  }
+
+  if (tickerData.length < tickers.length) {
+    console.warn(`[Performance] Got ${tickerData.length}/${tickers.length} tickers — chart will use partial data`);
+  }
+
+  // Align all timelines to the shortest one
+  const minLen = Math.min(...tickerData.map(d => d.closesOnly.length), spyData.closesOnly.length);
+  const timeline = tickerData[0].timestamps.slice(-minLen);
+  const tickerClosesAligned = tickerData.map(d => d.closesOnly.slice(-minLen));
+  const spyClosesAligned = spyData.closesOnly.slice(-minLen);
+
+  const capital = getCapitalAmount();
+  const perTickerCapital = capital / tickerData.length;
+
+  // Equal-weight portfolio: shares per ticker at day 0 (only count valid tickers)
+  const initialShares = tickerClosesAligned.map((closes, i) => perTickerCapital / closes[0]);
+  const spyInitialShares = capital / spyClosesAligned[0];
+
+  // Portfolio value over time
+  const portfolioValues = timeline.map((t, i) => {
+    const totalValue = initialShares.reduce((sum, shares, idx) => sum + shares * tickerClosesAligned[idx][i], 0);
+    return { t, v: totalValue };
+  });
+  const spyValues = timeline.map((t, i) => ({ t, v: spyInitialShares * spyClosesAligned[i] }));
+
+  // Compute daily returns of portfolio for volatility / Monte Carlo
+  const portReturns = [];
+  for (let i = 1; i < portfolioValues.length; i++) {
+    portReturns.push((portfolioValues[i].v - portfolioValues[i-1].v) / portfolioValues[i-1].v);
+  }
+  const avgReturn = portReturns.reduce((a, b) => a + b, 0) / portReturns.length;
+  const variance = portReturns.reduce((sum, r) => sum + Math.pow(r - avgReturn, 2), 0) / portReturns.length;
+  const stdDev = Math.sqrt(variance);
+
+  // Generate 1-year forward projection bands (weekly points, 52 weeks forward)
+  // Annualized from weekly: mu_annual = avgWeekly * 52; sigma_annual = stdWeekly * sqrt(52)
+  const projectionWeeks = 52;
+  const startValue = portfolioValues[portfolioValues.length - 1].v;
+  const lastT = timeline[timeline.length - 1];
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+
+  // Expected path (geometric)
+  const projection = [];
+  for (let w = 0; w <= projectionWeeks; w++) {
+    const expected = startValue * Math.pow(1 + avgReturn, w);
+    const zConf = 1.28; // 80% confidence band
+    const sigmaW = stdDev * Math.sqrt(w);
+    const upper = startValue * Math.pow(1 + avgReturn + zConf * sigmaW / Math.sqrt(Math.max(w, 1)), w);
+    const lower = startValue * Math.pow(1 + avgReturn - zConf * sigmaW / Math.sqrt(Math.max(w, 1)), w);
+    projection.push({
+      t: lastT + w * weekMs,
+      expected,
+      upper: Math.max(upper, expected),
+      lower: Math.max(lower, 0)
+    });
+  }
+
+  return {
+    timeline: portfolioValues.map(p => p.t),
+    portfolio: portfolioValues.map(p => p.v),
+    spy: spyValues.map(s => s.v),
+    projection,
+    capital,
+    startDate: new Date(timeline[0]),
+    endDate: new Date(lastT),
+    finalPortfolio: portfolioValues[portfolioValues.length - 1].v,
+    finalSpy: spyValues[spyValues.length - 1].v,
+    avgReturn, stdDev
+  };
+}
+
+function formatCurrency(n) {
+  return '$' + Math.round(n).toLocaleString('en-US');
+}
+
+function renderPerformanceChart(data) {
+  const canvas = document.getElementById('perf-chart');
+  const loadingEl = document.getElementById('perf-loading');
+  loadingEl.style.display = 'none';
+  canvas.style.display = 'block';
+
+  if (perfChart) perfChart.destroy();
+
+  // Build labels and datasets
+  const allLabels = [...data.timeline, ...data.projection.slice(1).map(p => p.t)];
+
+  const portfolioLine = [...data.portfolio, ...Array(data.projection.length - 1).fill(null)];
+  const spyLine = [...data.spy, ...Array(data.projection.length - 1).fill(null)];
+
+  const projExpected = [...Array(data.timeline.length - 1).fill(null), data.portfolio[data.portfolio.length - 1], ...data.projection.slice(1).map(p => p.expected)];
+  const projUpper = [...Array(data.timeline.length - 1).fill(null), data.portfolio[data.portfolio.length - 1], ...data.projection.slice(1).map(p => p.upper)];
+  const projLower = [...Array(data.timeline.length - 1).fill(null), data.portfolio[data.portfolio.length - 1], ...data.projection.slice(1).map(p => p.lower)];
+
+  const ctx = canvas.getContext('2d');
+  perfChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: allLabels,
+      datasets: [
+        {
+          label: 'Upper band',
+          data: projUpper,
+          borderColor: 'rgba(255,170,0,0)',
+          backgroundColor: 'rgba(255,170,0,0.12)',
+          fill: '+1',
+          pointRadius: 0,
+          borderWidth: 0,
+          tension: 0.3
+        },
+        {
+          label: 'Lower band',
+          data: projLower,
+          borderColor: 'rgba(255,170,0,0)',
+          backgroundColor: 'transparent',
+          fill: false,
+          pointRadius: 0,
+          borderWidth: 0,
+          tension: 0.3
+        },
+        {
+          label: 'Your portfolio',
+          data: portfolioLine,
+          borderColor: '#ffaa00',
+          backgroundColor: 'rgba(255,170,0,0.08)',
+          fill: true,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: '#ffaa00',
+          borderWidth: 2,
+          tension: 0.3
+        },
+        {
+          label: 'S&P 500',
+          data: spyLine,
+          borderColor: '#5c6370',
+          backgroundColor: 'transparent',
+          fill: false,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: '#5c6370',
+          borderWidth: 1.5,
+          borderDash: [],
+          tension: 0.3
+        },
+        {
+          label: 'Projection',
+          data: projExpected,
+          borderColor: '#ffaa00',
+          backgroundColor: 'transparent',
+          fill: false,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointHoverBackgroundColor: '#ffaa00',
+          borderWidth: 2,
+          borderDash: [5, 5],
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#14171b',
+          borderColor: '#262a31',
+          borderWidth: 1,
+          padding: 12,
+          titleFont: { family: 'JetBrains Mono', size: 11, weight: '600' },
+          bodyFont: { family: 'JetBrains Mono', size: 12 },
+          titleColor: '#9aa0a8',
+          bodyColor: '#e8eaed',
+          callbacks: {
+            title: (items) => new Date(items[0].parsed.x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            label: (item) => {
+              if (item.dataset.label === 'Upper band' || item.dataset.label === 'Lower band') return null;
+              return `${item.dataset.label}: ${formatCurrency(item.parsed.y)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          type: 'time',
+          time: { unit: perfState.range === '1y' ? 'month' : (perfState.range === '3y' ? 'quarter' : 'year') },
+          ticks: { color: '#5c6370', font: { family: 'JetBrains Mono', size: 10 }, maxRotation: 0 },
+          grid: { color: 'rgba(38,42,49,0.5)', drawBorder: false }
+        },
+        y: {
+          ticks: {
+            color: '#5c6370',
+            font: { family: 'JetBrains Mono', size: 10 },
+            callback: (v) => '$' + (v >= 1000 ? (v/1000).toFixed(0) + 'k' : v.toFixed(0))
+          },
+          grid: { color: 'rgba(38,42,49,0.5)', drawBorder: false }
+        }
+      }
+    }
+  });
+}
+
+function renderPerformanceStats(data) {
+  document.getElementById('perf-start').textContent = formatCurrency(data.capital);
+  document.getElementById('perf-start-date').textContent = data.startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+  const todayVal = data.finalPortfolio;
+  const totalReturn = ((todayVal - data.capital) / data.capital) * 100;
+  const nowEl = document.getElementById('perf-now');
+  const nowMeta = document.getElementById('perf-now-meta');
+  nowEl.textContent = formatCurrency(todayVal);
+  nowEl.className = 'perf-stat-val ' + (totalReturn >= 0 ? 'up' : 'dn');
+  nowMeta.className = 'perf-stat-meta ' + (totalReturn >= 0 ? 'up' : 'dn');
+  nowMeta.textContent = `${totalReturn >= 0 ? '+' : ''}${totalReturn.toFixed(1)}% total`;
+
+  const projFinal = data.projection[data.projection.length - 1];
+  const projPct = ((projFinal.expected - todayVal) / todayVal) * 100;
+  const projEl = document.getElementById('perf-proj');
+  const projRange = document.getElementById('perf-proj-range');
+  projEl.textContent = formatCurrency(projFinal.expected);
+  projEl.className = 'perf-stat-val ' + (projPct >= 0 ? 'up' : 'dn');
+  projRange.textContent = `${formatCurrency(projFinal.lower)} → ${formatCurrency(projFinal.upper)}`;
+
+  const spyReturn = ((data.finalSpy - data.capital) / data.capital) * 100;
+  const diff = totalReturn - spyReturn;
+  const vsEl = document.getElementById('perf-vs-spy');
+  const vsMeta = document.getElementById('perf-vs-spy-meta');
+  vsEl.textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`;
+  vsEl.className = 'perf-stat-val ' + (diff >= 0 ? 'up' : 'dn');
+  vsMeta.textContent = `SPY: ${spyReturn >= 0 ? '+' : ''}${spyReturn.toFixed(1)}%`;
+
+  document.getElementById('perf-sub').textContent = `// ${formatCurrency(data.capital / 4)} each across 4 picks`;
+}
+
+async function loadPerformance() {
+  const tickers = sessionData.aiResult?.picks?.map(p => p.ticker) || [];
+  if (tickers.length === 0) return;
+
+  document.getElementById('perf-loading').style.display = 'block';
+  document.getElementById('perf-chart').style.display = 'none';
+
+  const data = await buildPortfolioBacktest(tickers, perfState.range);
+  if (!data) {
+    const range = perfState.range.toUpperCase();
+    document.getElementById('perf-loading').innerHTML = `Historical ${range} data unavailable.<br><span style="font-size: 10px; color: var(--text-3); margin-top: 8px; display: block;">Try the 1Y view (most reliable) or refresh the page.</span>`;
+    return;
+  }
+
+  perfState.backtestData = data;
+  sessionData.performance = {
+    range: perfState.range,
+    capital: data.capital,
+    finalPortfolio: data.finalPortfolio,
+    finalSpy: data.finalSpy,
+    totalReturn: ((data.finalPortfolio - data.capital) / data.capital) * 100,
+    spyReturn: ((data.finalSpy - data.capital) / data.capital) * 100,
+    projection1Y: data.projection[data.projection.length - 1]
+  };
+
+  renderPerformanceStats(data);
+  renderPerformanceChart(data);
+}
+
+function setPerfRange(range) {
+  perfState.range = range;
+  document.querySelectorAll('.range-tab').forEach(t => t.classList.toggle('active', t.dataset.range === range));
+  loadPerformance();
+}
+
+/* ===================================================
+   QUESTIONNAIRE SUBMIT
+=================================================== */
+async function submitQuestionnaire() {
+  document.getElementById('quiz').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+
+  const extra = document.getElementById('extra-context').value.trim();
+  const profileSummary = buildProfileSummary(extra);
+  sessionData.timestamp = new Date().toISOString();
+  sessionData.profile = profileSummary;
+  sessionData.nda = ndaData;
+
+  const loadingMsgs = ['Analyzing profile', 'Calibrating risk parameters', 'Building personalized picks', 'Surfacing wild card opportunities', 'Pulling live market data', 'Running predictive analysis'];
+  let msgIdx = 0;
+  document.getElementById('loading-text').textContent = loadingMsgs[0];
+  const msgInterval = setInterval(() => {
+    msgIdx = (msgIdx + 1) % loadingMsgs.length;
+    document.getElementById('loading-text').textContent = loadingMsgs[msgIdx];
+  }, 1800);
+
+  try {
+    const prompt = `You are the Trading Floor investment AI. Based on the investor profile below, return a JSON object with EXACTLY this structure (no markdown, no backticks, raw JSON only):
+
+{
+  "profileType": "string",
+  "profileDescription": "string (2 sentences)",
+  "riskScore": number (0-100),
+  "riskLabel": "string (Low Risk / Moderate Risk / High Risk / Very High Risk)",
+  "riskBarColor": "string (hex color)",
+  "riskNote": "string (1 sentence)",
+  "picks": [
+    { "ticker": "string", "name": "string", "tag": "Growth | Value | Speculative | Income", "reason": "string (2 sentences)", "horizon": "string", "riskLevel": "Low | Medium | High" }
+  ],
+  "wildCards": [
+    { "ticker": "string", "name": "string", "tag": "Growth | Value | Speculative | Income", "reason": "string (2 sentences explaining why this off-the-radar pick aligns with their strategy)", "horizon": "string", "riskLevel": "Low | Medium | High", "wildCardReason": "string (1 sentence: what makes this an oddball/under-the-radar pick — sector rotation play, niche disruptor, post-spinoff opportunity, etc.)" }
+  ]
+}
+
+PICKS (4 stocks): Well-known, established US companies that align with the investor's profile. The "safe" recommendations someone would expect. Mix of NYSE/NASDAQ large caps.
+
+WILD CARDS (4 stocks): Mix of small-cap (under $2B) and mid-cap ($2B-$10B) US-listed companies that ALSO align with this investor's profile but are NOT household names. These should be discovery picks — niche players, sector specialists, post-IPO names with thesis, beaten-down value plays, contrarian sector calls, recent spinoffs, or under-followed names with strong fundamentals. The investor should think "I would never have found this on my own." Use real, currently-trading US tickers only.
+
+CRITICAL: All 8 tickers must be DIFFERENT. No duplicates between picks and wildCards. No crypto, no foreign exchanges, no ETFs in the wild cards.
+
+Investor profile:
+${profileSummary}`;
+
+    const response = await fetchWithTimeout('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, max_tokens: 3000 })
+    }, 45000);
+
+    clearInterval(msgInterval);
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error('Service error ' + response.status + ': ' + errText.slice(0, 300));
+    }
+
+    const data = await response.json();
+    const raw = data.text || '';
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+    sessionData.aiResult = result;
+    renderResults(result);
+
+    document.getElementById('fetch-quote-btn').disabled = false;
+    const mainCards = document.querySelectorAll('#picks-grid .pick-card');
+    const wildCards = document.querySelectorAll('#wildcards-grid .pick-card');
+
+    // Helper to load live data + predictive for a pick array
+    async function loadPickGroup(pickArray, cardEls, isWildCard) {
+      for (let i = 0; i < pickArray.length; i++) {
+        const pick = pickArray[i];
+        const cardEl = cardEls[i];
+        if (!cardEl) continue;
+        try {
+          const quote = await loadLiveQuoteForPick(pick.ticker, cardEl);
+          if (quote) {
+            pickArray[i].liveQuote = { price: quote.price, change: quote.change, changePct: quote.changePct };
+            generatePredictiveAnalysis(pick.ticker, quote.price, quote.history, profileSummary).then(predict => {
+              renderPredictBlock(cardEl, predict);
+              if (predict) pickArray[i].predictive = predict;
+            });
+          } else {
+            renderPredictBlock(cardEl, null);
+          }
+        } catch (e) { renderPredictBlock(cardEl, null); }
+      }
+    }
+
+    await loadPickGroup(result.picks, mainCards, false);
+    if (result.wildCards && result.wildCards.length > 0) {
+      await loadPickGroup(result.wildCards, wildCards, true);
+    }
+
+    // Load portfolio performance in background after picks are done (uses main picks only)
+    loadPerformance();
+
+  } catch (err) {
+    clearInterval(msgInterval);
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('error-container').innerHTML = `<div class="error-msg"><strong>Couldn't generate analysis.</strong><br>${err.message}</div>`;
+  }
+}
+
+function buildProfileSummary(extra) {
+  const riskMap = { very_conservative:'Very Conservative', conservative:'Conservative', moderate:'Moderate', aggressive:'Aggressive', very_aggressive:'Very Aggressive' };
+  const panicMap = { very_likely:'Very likely to sell in downturn', likely:'Likely to sell in downturn', neutral:'Neutral during downturns', unlikely:'Unlikely to panic sell', very_unlikely:'Would buy more during downturns' };
+  const goalMap = { wealth_growth:'Wealth Growth', retirement:'Retirement Planning', income:'Supplemental Income', speculative:'Speculative Trading', preservation:'Capital Preservation' };
+  const horizonMap = { short:'Short-term (< 1 year)', medium:'Medium-term (1-5 years)', long:'Long-term (5+ years)' };
+  const styleMap = { active:'Active trader', semi:'Semi-active', passive:'Passive / set-and-forget' };
+  const capitalMap = { under10k:'Under $10,000', '10k_25k':'$10,000-$25,000', '25k_50k':'$25,000-$50,000', '50k_100k':'$50,000-$100,000', over100k:'Over $100,000' };
+  return `Risk Tolerance: ${riskMap[answers[1]] || 'Not specified'}
+Behavior Under Pressure: ${panicMap[answers[2]] || 'Not specified'}
+Primary Goal: ${goalMap[answers[3]] || 'Not specified'}
+Time Horizon: ${horizonMap[answers[4]] || 'Not specified'}
+Management Style: ${styleMap[answers[5]] || 'Not specified'}
+Initial Capital: ${capitalMap[answers[6]] || 'Not specified'}
+Additional Context: ${extra || 'None provided'}`;
+}
+
+function renderResults(result) {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+  document.getElementById('profile-name').textContent = result.profileType || '';
+  document.getElementById('profile-desc').textContent = result.profileDescription || '';
+  const riskScore = result.riskScore || 50;
+  const tagEl = document.getElementById('profile-tag');
+  let tagClass = 'tag-moderate';
+  if (riskScore >= 70) tagClass = 'tag-aggressive';
+  else if (riskScore <= 35) tagClass = 'tag-conservative';
+  tagEl.className = 'profile-tag ' + tagClass;
+  tagEl.textContent = result.riskLabel || 'Moderate Risk';
+  const labelEl = document.getElementById('risk-label');
+  labelEl.className = 'risk-label-pill ' + tagClass;
+  labelEl.textContent = result.riskLabel || '';
+  document.getElementById('risk-score-num').textContent = Math.round(riskScore);
+  document.getElementById('risk-note').textContent = result.riskNote || '';
+  const bar = document.getElementById('risk-bar');
+  const barColor = riskScore >= 70 ? '#ff4757' : riskScore >= 50 ? '#ffaa00' : '#00d97e';
+  bar.style.color = barColor;
+  setTimeout(() => { bar.style.width = riskScore + '%'; }, 200);
+
+  const renderPickCard = (pick, isWildCard = false) => {
+    const catClass = { Growth:'cat-growth', Value:'cat-value', Speculative:'cat-speculative', Income:'cat-income' }[pick.tag] || 'cat-value';
+    const wildBadge = isWildCard ? `<span class="wild-badge" title="${pick.wildCardReason || ''}">⚡ Wild Card</span>` : '';
+    const wildReason = isWildCard && pick.wildCardReason ? `<div class="wild-reason"><span class="wild-reason-label">Why this one?</span> ${pick.wildCardReason}</div>` : '';
+    return `
+      <div class="pick-card" data-ticker="${pick.ticker}">
+        <div class="pick-head">
+          <div class="pick-id-block"><span class="pick-ticker">${pick.ticker}</span><span class="pick-name">${pick.name}</span></div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            ${wildBadge}
+            <span class="pick-cat ${catClass}">${pick.tag}</span>
+          </div>
+        </div>
+        <div class="quote-row"><div class="quote-left"><div class="quote-loading">Fetching live quote</div></div></div>
+        <div class="predict-block"><div class="predict-head"><span class="predict-label">Predictive Outlook</span></div><div class="predict-text quote-loading" style="color: var(--text-3);">Generating analysis</div></div>
+        <div class="pick-reason">${pick.reason}</div>
+        ${wildReason}
+        <div class="pick-meta"><div class="meta-item"><span class="meta-label">Horizon</span><span class="meta-val">${pick.horizon}</span></div><div class="meta-item"><span class="meta-label">Risk Level</span><span class="meta-val">${pick.riskLevel}</span></div></div>
+      </div>`;
+  };
+
+  const grid = document.getElementById('picks-grid');
+  grid.innerHTML = '';
+  (result.picks || []).forEach(pick => { grid.innerHTML += renderPickCard(pick, false); });
+
+  // Render wild cards if present
+  const wildSection = document.getElementById('wildcards-section');
+  const wildGrid = document.getElementById('wildcards-grid');
+  if (result.wildCards && result.wildCards.length > 0) {
+    wildSection.style.display = 'block';
+    wildGrid.innerHTML = '';
+    result.wildCards.forEach(pick => { wildGrid.innerHTML += renderPickCard(pick, true); });
+  } else {
+    wildSection.style.display = 'none';
+  }
+}
+
+/* ===================================================
+   RISK CALCULATOR
+=================================================== */
+function updateCalcBtn() {
+  const t = document.getElementById('calc-ticker').value.trim();
+  const e = document.getElementById('calc-entry').value.trim();
+  const p = document.getElementById('calc-position').value.trim();
+  document.getElementById('calc-btn').disabled = !(t && e && p);
+}
+function updateFetchBtn() {
+  const t = document.getElementById('calc-ticker').value.trim();
+  document.getElementById('fetch-quote-btn').disabled = !t;
+}
+
+async function fetchQuoteForCalc() {
+  const ticker = document.getElementById('calc-ticker').value.trim().toUpperCase();
+  if (!ticker) return;
+  const btn = document.getElementById('fetch-quote-btn');
+  btn.disabled = true;
+  btn.textContent = 'Fetching...';
+  try {
+    const quote = await fetchYahooQuote(ticker);
+    if (!quote) throw new Error('No data');
+    document.getElementById('calc-entry').value = quote.price.toFixed(2);
+    updateCalcBtn();
+    document.getElementById('lqd-ticker').textContent = quote.ticker;
+    document.getElementById('lqd-price').textContent = '$' + quote.price.toFixed(2);
+    const changeEl = document.getElementById('lqd-change');
+    const isUp = quote.change >= 0;
+    const sign = quote.change > 0 ? '+' : '';
+    changeEl.textContent = `${isUp ? '↑' : '↓'} ${sign}${quote.change.toFixed(2)} · ${sign}${quote.changePct.toFixed(2)}%`;
+    changeEl.className = 'lqd-change ' + (isUp ? 'up' : 'down');
+    document.getElementById('lqd-meta').textContent = `Live · ${quote.marketState}`;
+    document.getElementById('live-quote-display').classList.add('show');
+  } catch (e) {
+    alert('Could not fetch live quote for ' + ticker + '. Enter price manually.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Get Live Quote';
+  }
+}
+
+async function runRiskCalc() {
+  const ticker = document.getElementById('calc-ticker').value.trim().toUpperCase();
+  const entry = parseFloat(document.getElementById('calc-entry').value);
+  const position = parseFloat(document.getElementById('calc-position').value);
+  const direction = document.getElementById('calc-direction').value;
+  const btn = document.getElementById('calc-btn');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing...';
+
+  let liveContext = '';
+  const quote = await fetchYahooQuote(ticker);
+  if (quote && quote.history) {
+    liveContext = `\n\nLIVE MARKET DATA for ${ticker}:
+- Current price: $${quote.price.toFixed(2)}
+- Day change: ${quote.change >= 0 ? '+' : ''}${quote.change.toFixed(2)} (${quote.changePct >= 0 ? '+' : ''}${quote.changePct.toFixed(2)}%)
+- Recent 10-day closes: ${quote.history.slice(-10).map(p => p.toFixed(2)).join(', ')}
+- 30-day high: $${Math.max(...quote.history).toFixed(2)} | 30-day low: $${Math.min(...quote.history).toFixed(2)}`;
+  }
+
+  try {
+    const prompt = `You are the Trading Floor risk analysis AI. The user has the following investor profile:
+
+${sessionData.profile}
+
+They are considering this trade:
+- Ticker: ${ticker}
+- Direction: ${direction === 'long' ? 'LONG (Buy)' : 'SHORT (Sell)'}
+- Planned Entry Price: $${entry}
+- Position Size: $${position}${liveContext}
+
+Return ONLY a JSON object (no markdown):
+{
+  "alignmentScore": number (0-100),
+  "verdict": "ALIGNED | CAUTION | MISALIGNED",
+  "analysis": "string (3-4 sentences. Cover: 1) does this stock match their risk tolerance, 2) is the position size appropriate, 3) timing relative to current price action, 4) recommendation. Reference live market data if relevant.)"
+}`;
+
+    const response = await fetchWithTimeout('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, max_tokens: 800 })
+    }, 25000);
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error('Service error ' + response.status + ': ' + errText.slice(0, 200));
+    }
+    const data = await response.json();
+    const raw = data.text || '';
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+    sessionData.calcInput = { ticker, entry, position, direction };
+    sessionData.calcResult = result;
+    if (quote) sessionData.calcLiveQuote = { price: quote.price, change: quote.change, changePct: quote.changePct };
+
+    const resultEl = document.getElementById('calc-result');
+    resultEl.className = 'calc-result show';
+    if (result.verdict === 'ALIGNED') resultEl.classList.add('aligned');
+    else if (result.verdict === 'CAUTION') resultEl.classList.add('caution');
+    else resultEl.classList.add('misaligned');
+    document.getElementById('calc-score').textContent = Math.round(result.alignmentScore);
+    document.getElementById('calc-verdict').textContent = result.verdict;
+    document.getElementById('calc-text').textContent = result.analysis;
+  } catch (err) {
+    alert('Risk calc error: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Run Risk Analysis';
+  }
+}
+
+/* ===================================================
+   FEEDBACK
+=================================================== */
+function rateBtn(btn, key, val) {
+  const row = document.querySelector(`.rating-row[data-fb="${key}"]`);
+  row.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  feedbackRatings[key] = val;
+}
+
+async function submitFeedback() {
+  if (!feedbackRatings.picks || !feedbackRatings.switch) {
+    alert('Please rate at least the picks and the switching question.');
+    return;
+  }
+  const text = document.getElementById('fb-text').value.trim();
+  sessionData.feedback = {
+    picksRating: feedbackRatings.picks,
+    wildcardsRating: feedbackRatings.wildcards,
+    perfRating: feedbackRatings.perf,
+    predictRating: feedbackRatings.predict,
+    calcRating: feedbackRatings.calc,
+    switchRating: feedbackRatings.switch,
+    note: text
+  };
+
+  // Show success UI immediately — don't make user wait for the email
+  document.getElementById('feedback-block').style.display = 'none';
+  document.getElementById('thank-you').classList.add('show');
+  document.getElementById('summary-card').classList.add('show');
+  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+
+  // Fire feedback to backend in background — emails the team automatically
+  try {
+    await fetchWithTimeout('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sessionData)
+    }, 15000);
+  } catch (e) {
+    console.log('Feedback backend submission failed:', e);
+    // User already saw "thank you" — they don't need to retry, but they CAN copy/download as backup
+  }
+}
+
+function buildSessionText() {
+  const s = sessionData;
+  let out = '=== TRADING FLOOR // BETA TEST SESSION LOG ===\n';
+  out += 'Timestamp: ' + s.timestamp + '\n\n';
+  if (s.nda) {
+    out += '--- NDA SIGNED ---\n';
+    out += 'Name: ' + s.nda.name + '\n';
+    out += 'Email: ' + s.nda.email + '\n';
+    out += 'Company: ' + s.nda.company + '\n';
+    out += 'Signed at: ' + s.nda.timestamp + '\n\n';
+  }
+  out += '--- INVESTOR PROFILE ---\n' + s.profile + '\n\n';
+  if (s.aiResult) {
+    out += '--- GENERATED PROFILE ---\n';
+    out += 'Type: ' + s.aiResult.profileType + '\n';
+    out += 'Description: ' + s.aiResult.profileDescription + '\n';
+    out += 'Risk Score: ' + s.aiResult.riskScore + ' (' + s.aiResult.riskLabel + ')\n';
+    out += 'Risk Note: ' + s.aiResult.riskNote + '\n\n';
+    out += '--- PICKS WITH LIVE DATA ---\n';
+    (s.aiResult.picks || []).forEach((p, i) => {
+      out += (i+1) + '. ' + p.ticker + ' (' + p.name + ') -- ' + p.tag + '\n';
+      if (p.liveQuote) out += '   Live: $' + p.liveQuote.price.toFixed(2) + ' (' + (p.liveQuote.change >= 0 ? '+' : '') + p.liveQuote.changePct.toFixed(2) + '%)\n';
+      if (p.predictive) {
+        out += '   Outlook: ' + p.predictive.outlook + ' | Support $' + p.predictive.support + ' | Resistance $' + p.predictive.resistance + '\n';
+        out += '   Analysis: ' + p.predictive.analysis + '\n';
+      }
+      out += '   Reason: ' + p.reason + '\n';
+      out += '   Horizon: ' + p.horizon + ' | Risk: ' + p.riskLevel + '\n\n';
+    });
+    if (s.aiResult.wildCards && s.aiResult.wildCards.length > 0) {
+      out += '--- WILD CARDS (off-the-radar) ---\n';
+      s.aiResult.wildCards.forEach((p, i) => {
+        out += (i+1) + '. ' + p.ticker + ' (' + p.name + ') -- ' + p.tag + '\n';
+        if (p.liveQuote) out += '   Live: $' + p.liveQuote.price.toFixed(2) + ' (' + (p.liveQuote.change >= 0 ? '+' : '') + p.liveQuote.changePct.toFixed(2) + '%)\n';
+        if (p.predictive) {
+          out += '   Outlook: ' + p.predictive.outlook + ' | Support $' + p.predictive.support + ' | Resistance $' + p.predictive.resistance + '\n';
+          out += '   Analysis: ' + p.predictive.analysis + '\n';
+        }
+        out += '   Reason: ' + p.reason + '\n';
+        if (p.wildCardReason) out += '   Why this one: ' + p.wildCardReason + '\n';
+        out += '   Horizon: ' + p.horizon + ' | Risk: ' + p.riskLevel + '\n\n';
+      });
+    }
+  }
+  if (s.performance) {
+    out += '--- PORTFOLIO PERFORMANCE (' + s.performance.range.toUpperCase() + ') ---\n';
+    out += 'Initial capital: ' + formatCurrency(s.performance.capital) + '\n';
+    out += 'Current value: ' + formatCurrency(s.performance.finalPortfolio) + ' (' + (s.performance.totalReturn >= 0 ? '+' : '') + s.performance.totalReturn.toFixed(1) + '%)\n';
+    out += 'SPY benchmark: ' + formatCurrency(s.performance.finalSpy) + ' (' + (s.performance.spyReturn >= 0 ? '+' : '') + s.performance.spyReturn.toFixed(1) + '%)\n';
+    out += 'Projected 1Y: ' + formatCurrency(s.performance.projection1Y.expected) + ' (range ' + formatCurrency(s.performance.projection1Y.lower) + ' - ' + formatCurrency(s.performance.projection1Y.upper) + ')\n\n';
+  }
+  if (s.calcResult) {
+    out += '--- RISK CALCULATOR TEST ---\n';
+    out += 'Ticker: ' + s.calcInput.ticker + ' | Direction: ' + s.calcInput.direction + '\n';
+    out += 'Entry: $' + s.calcInput.entry + ' | Position: $' + s.calcInput.position + '\n';
+    if (s.calcLiveQuote) out += 'Live at test: $' + s.calcLiveQuote.price.toFixed(2) + '\n';
+    out += 'Alignment Score: ' + s.calcResult.alignmentScore + ' (' + s.calcResult.verdict + ')\n';
+    out += 'Analysis: ' + s.calcResult.analysis + '\n\n';
+  }
+  if (s.feedback) {
+    out += '--- FEEDBACK ---\n';
+    out += 'Picks fit goals: ' + s.feedback.picksRating + '/5\n';
+    out += 'Wild cards interesting: ' + (s.feedback.wildcardsRating || 'N/A') + '/5\n';
+    out += 'Portfolio performance view: ' + (s.feedback.perfRating || 'N/A') + '/5\n';
+    out += 'Predictive analysis useful: ' + (s.feedback.predictRating || 'N/A') + '/5\n';
+    out += 'Risk calc useful: ' + (s.feedback.calcRating || 'N/A') + '/5\n';
+    out += 'Would switch brokerage: ' + s.feedback.switchRating + '/5\n';
+    out += 'Comment: ' + (s.feedback.note || '(none)') + '\n';
+  }
+  return out;
+}
+
+function copySession() {
+  const text = buildSessionText();
+  navigator.clipboard.writeText(text).then(() => alert('Session log copied to clipboard.')).catch(() => alert('Copy failed. Try Download.'));
+}
+
+function downloadSession() {
+  const text = buildSessionText();
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'trading_floor_session_' + new Date().toISOString().slice(0,19).replace(/[:T]/g,'-') + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function restartQuestionnaire() {
+  Object.keys(answers).forEach(k => delete answers[k]);
+  sessionData = {};
+  feedbackRatings = { picks: null, wildcards: null, perf: null, predict: null, calc: null, switch: null };
+  currentStep = 1;
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  document.querySelector('[data-step="1"]').classList.add('active');
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.btn-next').forEach(b => b.disabled = true);
+  document.querySelectorAll('.rating-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('extra-context').value = '';
+  document.getElementById('calc-ticker').value = '';
+  document.getElementById('calc-entry').value = '';
+  document.getElementById('calc-position').value = '';
+  document.getElementById('calc-btn').disabled = true;
+  document.getElementById('fb-text').value = '';
+  document.getElementById('calc-result').className = 'calc-result';
+  document.getElementById('live-quote-display').classList.remove('show');
+  document.getElementById('feedback-block').style.display = 'block';
+  document.getElementById('thank-you').classList.remove('show');
+  document.getElementById('summary-card').classList.remove('show');
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('error-container').innerHTML = '';
+  document.getElementById('quiz').style.display = 'block';
+  const wildSection = document.getElementById('wildcards-section');
+  if (wildSection) wildSection.style.display = 'none';
+  const wildGrid = document.getElementById('wildcards-grid');
+  if (wildGrid) wildGrid.innerHTML = '';
+  if (perfChart) { perfChart.destroy(); perfChart = null; }
+  updateProgress(1);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Load Chart.js adapter for time scale
+(function loadChartAdapter() {
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js';
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
